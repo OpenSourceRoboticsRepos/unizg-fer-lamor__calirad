@@ -1,0 +1,23 @@
+<package>
+  <name>calirad</name>
+  <version>1.0.0</version>
+  <description>
+      Package for sensor calibration.
+  </description>
+
+  <maintainer email="juraj.persic@fer.hr">Juraj Persic</maintainer>
+
+  <license>BSD</license>
+
+  <url type="website">https://bitbucket.org/unizg-fer-lamor/calirad/wiki/</url>
+
+  <author email="juraj.persic@fer.hr">Juraj Persic</author>
+
+  <buildtool_depend>catkin</buildtool_depend>
+  <run_depend>calirad_core</run_depend>
+  <run_depend>track_msgs</run_depend>
+
+  <export>
+    <metapackage/>
+  </export>
+</package>

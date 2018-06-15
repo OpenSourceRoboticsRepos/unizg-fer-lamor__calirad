@@ -2,13 +2,14 @@ cmake_minimum_required(VERSION 2.8.3)
 project(calirad_core)
 
 ## Compile as C++11, supported in ROS Kinetic and newer
-# add_compile_options(-std=c++11)
+add_compile_options(-std=c++11)
 
 ## Find catkin macros and libraries
 ## if COMPONENTS list like find_package(catkin REQUIRED COMPONENTS xyz)
 ## is used, also find other catkin packages
 find_package(catkin REQUIRED COMPONENTS 
-  roscpp track_msgs)
+  roscpp track_msgs cmake_modules)
+find_package(Eigen REQUIRED)
 
 ## System dependencies are found with CMake's conventions
 # find_package(Boost REQUIRED COMPONENTS system)
@@ -100,22 +101,21 @@ find_package(catkin REQUIRED COMPONENTS
 ## CATKIN_DEPENDS: catkin_packages dependent projects also need
 ## DEPENDS: system dependencies of this project that dependent projects also need
 catkin_package(
-#  INCLUDE_DIRS include
-#  LIBRARIES calirad_core
-#  CATKIN_DEPENDS other_catkin_pkg
+ INCLUDE_DIRS include
+ LIBRARIES 
+  track_log
+ CATKIN_DEPENDS
+  roscpp 
+  std_msgs
+  DEPENDS Eigen
 #  DEPENDS system_lib
 )
-
-###########
-## Build ##
-###########
-
-## Specify additional locations of header files
-## Your package locations should be listed before other locations
 include_directories(
-# include
-# ${catkin_INCLUDE_DIRS}
+  ${catkin_INCLUDE_DIRS}
+  include
+  ${Eigen_INCLUDE_DIRS}
 )
+
 
 ## Declare a C++ library
 # add_library(${PROJECT_NAME}
@@ -194,3 +194,37 @@ include_directories(
 
 ## Add folders to be run by python nosetests
 # catkin_add_nosetests(test)
+
+add_library(track_log
+  src/track_log.cpp
+)
+add_dependencies(track_log ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+target_link_libraries(track_log
+  ${catkin_LIBRARIES}
+)
+
+add_library(scheduler
+  src/scheduler.cpp
+)
+add_dependencies(scheduler ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+target_link_libraries(scheduler
+  ${catkin_LIBRARIES}
+)
+
+add_library(matching
+  src/matching.cpp
+)
+add_dependencies(matching ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+target_link_libraries(matching
+  ${catkin_LIBRARIES}
+)
+
+add_executable(track_calibration_node
+  src/track_calibration_node.cpp
+)
+add_dependencies(track_calibration_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+target_link_libraries(track_calibration_node
+  ${catkin_LIBRARIES}
+  track_log
+  scheduler
+)

@@ -1,0 +1,29 @@
+#ifndef CALRAD_SCHEDULER_H
+#define CALRAD_SCHEDULER_H
+
+#include "calirad_core/track_log.h"
+#include "ros/ros.h"
+#include <memory>
+#include <string>
+
+
+
+namespace calirad {
+class Scheduler {
+public:
+  Scheduler(ros::NodeHandle nh, std::string subscribed_topic_sensor1,
+            std::string subscribed_topic_sensor2);
+  // void setTrackLogs(std::shared_ptr<TrackLog> track_log_1,
+  // std::shared_ptr<TrackLog> track_log_2);
+  void setTimerDuration(ros::Duration duration);
+
+private:
+  void timerCallback(const ros::TimerEvent &event);
+  ros::Timer _timer;
+  ros::NodeHandle _nh;
+  TrackLog _log_sensor1;
+  TrackLog _log_sensor2;
+};
+}
+
+#endif

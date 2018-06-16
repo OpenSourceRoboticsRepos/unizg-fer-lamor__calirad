@@ -6,9 +6,9 @@
 #include <memory>
 #include <string>
 
-
-
 namespace calirad {
+#define CALIRAD_OPTIMIZATION_RATE 1
+
 class Scheduler {
 public:
   Scheduler(ros::NodeHandle nh, std::string subscribed_topic_sensor1,
@@ -24,6 +24,6 @@ private:
   TrackLog _log_sensor1;
   TrackLog _log_sensor2;
 };
-}
+} // namespace calirad
 
 #endif

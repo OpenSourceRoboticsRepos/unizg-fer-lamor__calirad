@@ -96,6 +96,7 @@ std::shared_ptr<TrackFrame> TrackLog::getFramePtr(int frame_index) {
 
 void TrackLog::trackCallback(
     const track_msgs::Track3Array::ConstPtr &tracks_msg) {
+  _last_frame_timestamp = track_msgs.header.stamp.toSec();
   TrackFrame track_frame(tracks_msg);
   if (track_frame.getTrackNumber()) {
     int frame_index = getFrameNumber();
@@ -122,8 +123,16 @@ void TrackLog::updateSegments(const TrackFrame &track_frame, int frame_index) {
   }
 };
 
-void TrackLog::manageSegments(){
-
+void TrackLog::manageSegments() {
+  for (auto it = _active_segments.cbegin(); it != _active_segments.cend();) {
+    double time_diff = _last_frame_timestamp - it->first.getEndTime();
+    if (time_diff > CALIRAD_SEGMENT_TIMEOUT) {
+      _segments.push_back(it->first);
+      _active_segments.erase(it++); // or "it = m.erase(it)" since C++11
+    } else {
+      ++it;
+    }
+  }
 };
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -134,8 +143,18 @@ void TrackLog::manageSegments(){
 Segment::Segment(const TrackData &track_data, const int frame_index,
                  const int track_index, double frame_time) {
   _start_time = _end_time = frame_time;
-  
+  _length = 1;
+  _frame_track_index = std::make_pair(frame_index, track_index);
+  _id = track_data.getID();
+  _is_active = true;
 }
 
-Segment::linkTrackData(const TrackData &track_data, const int frame_index,
-                       const int track_index, double frame_time) {}
+void Segment::linkTrackData(const TrackData &track_data, const int frame_index,
+                            const int track_index, double frame_time) {
+  _end_time = frame_time;
+  _length++;
+  _frame_track_index.push_back(std::make_pair(frame_index, track_index));
+}
+
+double getStartTime() { return _start_time; }
+double getEndTime() { return _end_time; }

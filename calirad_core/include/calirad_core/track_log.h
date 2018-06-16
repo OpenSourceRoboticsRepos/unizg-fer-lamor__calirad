@@ -9,6 +9,7 @@
 #include <vector>
 
 namespace calirad {
+  #define CALIRAD_SEGMENT_TIMEOUT 1 
 class TrackData {
 public:
   TrackData();
@@ -62,6 +63,7 @@ private:
   std::string _frame_id;
   std::vector<Segment> _segments;
   std::unordered_map<int, Segment> _active_segments;
+  double _last_frame_timestamp;
   /* data */
 };
 
@@ -69,16 +71,18 @@ class Segment {
 public:
   Segment(const TrackData &track_data, const int frame_index,
           const int track_index, double frame_time);
-  linkTrackData(const TrackData &track_data, const int frame_index,
-                const int track_index, double frame_time);
+  void linkTrackData(const TrackData &track_data, const int frame_index,
+                     const int track_index, double frame_time);
+  double getStartTime(); // to implement
+  double getEndTime(); // to implement
 
 private:
   double _start_time;
   double _end_time;
-  std::vector<std::pair<int>> _track_index;
+  std::vector<std::pair<int, int>> _frame_track_index;
   int _length;
   int _id;
   bool _is_active;
 };
-}
+} // namespace calirad
 #endif

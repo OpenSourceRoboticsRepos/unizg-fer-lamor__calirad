@@ -126,9 +126,15 @@ void TrackLog::updateSegments(const TrackFrame &track_frame, int frame_index) {
 void TrackLog::manageSegments() {
   for (auto it = _active_segments.cbegin(); it != _active_segments.cend();) {
     double time_diff = _last_frame_timestamp - it->first.getEndTime();
-    if (time_diff > CALIRAD_SEGMENT_TIMEOUT) {
+    double segment_length = it->first.getEndTime() - it->first.getStartTime()
+
+                                                         bool segment_timeout =
+                                time_diff > CALIRAD_SEGMENT_TIMEOUT;
+    bool segment_too_long = segment_length > CALIRAD_SEGMENT_MAX_DURATION;
+
+    if (segment_timeout || segment_too_long) {
       _segments.push_back(it->first);
-      _active_segments.erase(it++); // or "it = m.erase(it)" since C++11
+      _active_segments.erase(it++);
     } else {
       ++it;
     }

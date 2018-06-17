@@ -9,7 +9,8 @@
 #include <vector>
 
 namespace calirad {
-  #define CALIRAD_SEGMENT_TIMEOUT 1 
+  #define CALIRAD_SEGMENT_TIMEOUT 1.0
+  #define CALIRAD_SEGMENT_MAX_DURATION 5.0
 class TrackData {
 public:
   TrackData();

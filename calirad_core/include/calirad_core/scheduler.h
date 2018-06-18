@@ -2,6 +2,7 @@
 #define CALRAD_SCHEDULER_H
 
 #include "calirad_core/track_log.h"
+#include "calirad_core/matching.h"
 #include "ros/ros.h"
 #include <memory>
 #include <string>
@@ -23,6 +24,7 @@ private:
   ros::NodeHandle _nh;
   TrackLog _log_sensor1;
   TrackLog _log_sensor2;
+  MatchedSegments matched_segments;
 };
 } // namespace calirad
 

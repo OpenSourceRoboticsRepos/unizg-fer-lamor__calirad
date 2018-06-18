@@ -24,11 +24,15 @@ void Scheduler::setTimerDuration(ros::Duration duration) {
 }
 
 void Scheduler::timerCallback(const ros::TimerEvent &event) {
-//   std::cout << _log_sensor1.getFrameNumber() << std::endl;
-  int last_frame_index = _log_sensor1.getFrameNumber()-1;
-  std::shared_ptr<TrackFrame> last_frame = _log_sensor1.getFramePtr(last_frame_index);
+  //   std::cout << _log_sensor1.getFrameNumber() << std::endl;
+  int last_frame_index = _log_sensor1.getFrameNumber() - 1;
+  std::shared_ptr<TrackFrame> last_frame =
+      _log_sensor1.getFramePtr(last_frame_index);
 
-//   std::cout << last_frame->getTrackPtr(0)->getPos() << std::endl;
+  matched_segments.clearMatches();
+  matched_segments.simpleMatching(_log_sensor1, _log_sensor2);
+
+  //   std::cout << last_frame->getTrackPtr(0)->getPos() << std::endl;
 
   // std::cout << 1 << std::endl;
   // std::cout << _track_log_1->getFrameNumber() << std::endl;

@@ -203,20 +203,23 @@ target_link_libraries(track_log
   ${catkin_LIBRARIES}
 )
 
-add_library(scheduler
-  src/scheduler.cpp
-)
-add_dependencies(scheduler ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
-target_link_libraries(scheduler
-  ${catkin_LIBRARIES}
-)
-
 add_library(matching
   src/matching.cpp
 )
 add_dependencies(matching ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 target_link_libraries(matching
   ${catkin_LIBRARIES}
+  track_log
+)
+
+add_library(scheduler
+  src/scheduler.cpp
+)
+add_dependencies(scheduler ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+target_link_libraries(scheduler
+  ${catkin_LIBRARIES}
+  track_log
+  matching
 )
 
 add_executable(track_calibration_node
@@ -225,6 +228,5 @@ add_executable(track_calibration_node
 add_dependencies(track_calibration_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 target_link_libraries(track_calibration_node
   ${catkin_LIBRARIES}
-  track_log
   scheduler
 )

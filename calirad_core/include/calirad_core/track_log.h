@@ -9,17 +9,17 @@
 #include <vector>
 
 namespace calirad {
-  #define CALIRAD_SEGMENT_TIMEOUT 1.0
-  #define CALIRAD_SEGMENT_MAX_DURATION 5.0
+#define CALIRAD_SEGMENT_TIMEOUT 1.0
+#define CALIRAD_SEGMENT_MAX_DURATION 5.0
 class TrackData {
 public:
   TrackData();
   TrackData(const track_msgs::Track3 &track);
-  Eigen::Vector3d getPos();
-  Eigen::Vector3d getVel();
-  Eigen::Vector3d getAcc();
-  int getStatus();
-  int getId();
+  Eigen::Vector3d getPos() const;
+  Eigen::Vector3d getVel() const;
+  Eigen::Vector3d getAcc() const;
+  int getStatus() const;
+  int getId() const;
   void setPos(const double x, const double y, const double z);
   void setVel(const double x, const double y, const double z);
   void setAcc(const double x, const double y, const double z);
@@ -39,7 +39,7 @@ public:
   TrackFrame();
   TrackFrame(const track_msgs::Track3Array::ConstPtr &track_array);
   std::shared_ptr<TrackData> getTrackPtr(int track_index);
-  double getTime();
+  double getTime() ;
   void setTime(double time);
   int getTrackNumber();
 
@@ -49,15 +49,40 @@ private:
   double _time;
 };
 
+class Segment {
+public:
+  Segment(const TrackData &track_data, const int frame_index,
+          const int track_index, double frame_time);
+  void linkTrackData(const TrackData &track_data, const int frame_index,
+                     const int track_index, double frame_time);
+  double getStartTime() const; // to implement
+  double getEndTime() const;   // to implement
+  std::pair<int, int> getFrameTrackIndex(int frame_track_index) const;
+  int getSegmentLength() const;
+  int getId() const;
+
+private:
+  double _start_time;
+  double _end_time;
+  std::vector<std::pair<int, int>> _frame_track_index;
+  int _length;
+  int _id;
+  bool _is_active;
+};
+
 class TrackLog {
 public:
   TrackLog(std::string subscribed_topic);
   std::shared_ptr<TrackFrame> getFramePtr(int frame_index);
   int getFrameNumber();
+  std::shared_ptr<Segment> getSegmentPtr(int segment_index);
+  int getSegmentNumber();
+  std::shared_ptr<TrackData> getTrackPtr(std::pair<int, int> frame_track_index);
 
 private:
   void trackCallback(const track_msgs::Track3Array::ConstPtr &tracks_msg);
-  void updateSegments(const TrackFrame &track_frame, const int frame_index);
+  void updateSegments(TrackFrame &track_frame, const int frame_index);
+  void manageSegments();
   std::vector<TrackFrame> _frame;
   ros::Subscriber sub_;
   ros::NodeHandle n_;
@@ -68,22 +93,5 @@ private:
   /* data */
 };
 
-class Segment {
-public:
-  Segment(const TrackData &track_data, const int frame_index,
-          const int track_index, double frame_time);
-  void linkTrackData(const TrackData &track_data, const int frame_index,
-                     const int track_index, double frame_time);
-  double getStartTime(); // to implement
-  double getEndTime(); // to implement
-
-private:
-  double _start_time;
-  double _end_time;
-  std::vector<std::pair<int, int>> _frame_track_index;
-  int _length;
-  int _id;
-  bool _is_active;
-};
 } // namespace calirad
 #endif

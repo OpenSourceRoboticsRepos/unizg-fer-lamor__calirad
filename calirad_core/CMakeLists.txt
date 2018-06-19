@@ -10,6 +10,8 @@ add_compile_options(-std=c++11)
 find_package(catkin REQUIRED COMPONENTS 
   roscpp track_msgs cmake_modules)
 find_package(Eigen REQUIRED)
+find_package(Ceres REQUIRED)
+include_directories(${CERES_INCLUDE_DIRS})
 
 ## System dependencies are found with CMake's conventions
 # find_package(Boost REQUIRED COMPONENTS system)
@@ -202,6 +204,13 @@ add_dependencies(track_log ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED
 target_link_libraries(track_log
   ${catkin_LIBRARIES}
 )
+add_library(optimization
+  src/optimization.cpp
+)
+add_dependencies(track_log ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+target_link_libraries(optimization
+  ${catkin_LIBRARIES}
+)
 
 add_library(matching
   src/matching.cpp
@@ -220,6 +229,7 @@ target_link_libraries(scheduler
   ${catkin_LIBRARIES}
   track_log
   matching
+  optimization
 )
 
 add_executable(track_calibration_node

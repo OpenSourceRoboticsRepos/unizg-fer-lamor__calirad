@@ -2,15 +2,27 @@
 
 using namespace calirad;
 
-NonLinRotation::NonLinRotation(){
-    _roll = _pitch = _yaw = 0.0;
-};
+NonLinRotationOpt::NonLinRotationOpt() { _roll = _pitch = _yaw = 0.0; };
 
-void NonLinRotation::addCorrespondence(Eigen::Vector3d vector_sensor1,
+void NonLinRotationOpt::addCorrespondence(Eigen::Vector3d vector_sensor1,
                                        Eigen::Vector3d vector_sensor2) {
   ceres::CostFunction *cost_function =
-      new AutoDiffCostFunction<VectorResidual, 1, 1, 1>(
+      new AutoDiffCostFunction<VectorResidual, 3, 1, 1, 1>(
           new VectorResidual(vector_sensor1, vector_sensor2));
-  problem.AddResidualBlock(cost_function, NULL, &_roll, &_pitch, &_yaw);
 
+  problem.AddResidualBlock(cost_function, NULL, &_roll, &_pitch, &_yaw);
+}
+
+void NonLinRotationOpt::solve() {
+  _options.minimizer_progress_to_stdout = true;
+  Solve(_options, &_problem, &_summary);
+}
+
+Eigen::Vector3d getEulerAngles() {
+  Eigen::Vector3d euler_angles;
+  euler_angles[0] = _roll;
+  euler_angles[1] = _pitch;
+  euler_angles[2] = _yaw;
+  std::cout << "Roll:" << _roll << " , Pitch: " << _pitch << " , Yaw: " << _yaw
+            << std::endl;
 }

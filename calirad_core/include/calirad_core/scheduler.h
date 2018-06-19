@@ -3,6 +3,7 @@
 
 #include "calirad_core/track_log.h"
 #include "calirad_core/matching.h"
+#include <calirad_core/optimization.h>
 #include "ros/ros.h"
 #include <memory>
 #include <string>
@@ -20,11 +21,12 @@ public:
 
 private:
   void timerCallback(const ros::TimerEvent &event);
+  void matchesToNonLinRotationOpt();
   ros::Timer _timer;
   ros::NodeHandle _nh;
   TrackLog _log_sensor1;
   TrackLog _log_sensor2;
-  MatchedSegments matched_segments;
+  MatchedSegments _matched_segments;
 };
 } // namespace calirad
 

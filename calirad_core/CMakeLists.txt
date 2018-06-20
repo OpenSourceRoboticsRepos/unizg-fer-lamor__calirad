@@ -106,6 +106,8 @@ catkin_package(
  INCLUDE_DIRS include
  LIBRARIES 
   track_log
+  optimization
+  matching
  CATKIN_DEPENDS
   roscpp 
   std_msgs
@@ -207,9 +209,10 @@ target_link_libraries(track_log
 add_library(optimization
   src/optimization.cpp
 )
-add_dependencies(track_log ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+add_dependencies(optimization ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 target_link_libraries(optimization
   ${catkin_LIBRARIES}
+  ${CERES_LIBRARIES}
 )
 
 add_library(matching

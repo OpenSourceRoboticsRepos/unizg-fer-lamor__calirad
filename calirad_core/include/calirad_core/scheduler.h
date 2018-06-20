@@ -3,7 +3,7 @@
 
 #include "calirad_core/track_log.h"
 #include "calirad_core/matching.h"
-#include <calirad_core/optimization.h>
+#include "calirad_core/optimization.h"
 #include "ros/ros.h"
 #include <memory>
 #include <string>

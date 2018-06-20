@@ -29,10 +29,10 @@ void Scheduler::timerCallback(const ros::TimerEvent &event) {
   std::shared_ptr<TrackFrame> last_frame =
       _log_sensor1.getFramePtr(last_frame_index);
 
-  matched_segments.clearMatches();
-  matched_segments.simpleMatching(_log_sensor1, _log_sensor2);
+  _matched_segments.clearMatches();
+  _matched_segments.simpleMatching(_log_sensor1, _log_sensor2);
 
-  this.matchesToNonLinRotationOpt();
+  matchesToNonLinRotationOpt();
 
   //   std::cout << last_frame->getTrackPtr(0)->getPos() << std::endl;
 
@@ -51,8 +51,15 @@ void Scheduler::matchesToNonLinRotationOpt() {
     std::pair<int, int> index_sensor2 =
         _matched_segments._matches[i].getIndexSensor2();
 
-    Eigen::Vector3d vel_sensor1 = (_log_sensor1.getTrackPtr(index_sensor1)->getVel();
-    Eigen::Vector3d vel_sensor2 = (_log_sensor2.getTrackPtr(index_sensor2)->getVel();
+    Eigen::Vector3d vel_sensor1 =
+        (_log_sensor1.getTrackPtr(index_sensor1))->getVel();
+    Eigen::Vector3d vel_sensor2 =
+        (_log_sensor2.getTrackPtr(index_sensor2))->getVel();
+    std::cout << vel_sensor1[0] << "," << vel_sensor1[1] << ","
+              << vel_sensor1[2] << std::endl;
+    std::cout << vel_sensor2[0] << "," << vel_sensor2[1] << ","
+              << vel_sensor2[2] << std::endl
+              << std::endl;
 
     non_lin_rotation_opt.addCorrespondence(vel_sensor1, vel_sensor2);
   }

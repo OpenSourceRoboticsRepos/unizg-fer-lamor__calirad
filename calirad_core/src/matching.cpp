@@ -17,9 +17,7 @@ std::pair<int, int> MatchElement::getIndexSegments() { return _segments; }
 // MatchedSegments member functions
 MatchedSegments::MatchedSegments(){};
 
-void MatchedSegments::clearMatches(){
-    _matches.clear();
-}
+void MatchedSegments::clearMatches() { _matches.clear(); }
 
 void MatchedSegments::simpleMatching(TrackLog &log_sensor1,
                                      TrackLog &log_sensor2) {
@@ -34,15 +32,29 @@ void MatchedSegments::simpleMatching(TrackLog &log_sensor1,
     double seg_end_time_sensor1 = seg_sensor1->getEndTime();
 
     for (size_t j = 0; j < seg_number_sensor2; j++) {
+
+    //   std::cout << "Segments: " << i << "," << j << std::endl;
       std::shared_ptr<Segment> seg_sensor2 = log_sensor2.getSegmentPtr(j);
       int seg_length_sensor2 = seg_sensor2->getSegmentLength();
       int seg_id_sensor2 = seg_sensor2->getId();
+      double seg_start_time_sensor2 = seg_sensor2->getStartTime();
+      double seg_end_time_sensor2 = seg_sensor2->getEndTime();
 
+      // Segments don't match in ID
       if (!(seg_id_sensor1 == seg_id_sensor2)) {
         continue;
       }
-      double seg_start_time_sensor2 = seg_sensor2->getStartTime();
-      double seg_end_time_sensor2 = seg_sensor2->getEndTime();
+      // Segment from sensor1 ends befor sensor2 starts
+      if (seg_end_time_sensor1 < seg_start_time_sensor2) {
+        continue;
+      }
+      // Segment from sensor2 ends before sensor1 starts
+      if (seg_end_time_sensor2 < seg_start_time_sensor1) {
+        continue;
+      }
+
+    //   std::cout << "Trying to match" << std::endl;
+
       bool sensor2_early = (seg_start_time_sensor2 < seg_start_time_sensor1) &&
                            (seg_end_time_sensor2 > seg_start_time_sensor1);
       bool sensor2_later = (seg_start_time_sensor2 > seg_start_time_sensor1) &&
@@ -71,7 +83,10 @@ void MatchedSegments::simpleMatching(TrackLog &log_sensor1,
 
       // allign segments to starting positions
       if (sensor2_early) { // case when segment from sensor2 start earlier
-        while (current_time_sensor2 <= current_time_sensor1) {
+        // std::cout << "sensor2 early" << std::endl;
+        while ((seg_element_index_sensor2 < (seg_length_sensor2 - 1)) &&
+               current_time_sensor2 <= current_time_sensor1) {
+          std::cout << seg_element_index_sensor2 << std::endl;
           seg_element_index_sensor2++;
 
           frame_track_index_sensor2 =
@@ -84,7 +99,8 @@ void MatchedSegments::simpleMatching(TrackLog &log_sensor1,
           current_time_sensor2 = current_frame_sensor2->getTime();
         }
       } else if (sensor2_later) { // case when segment from sensor2 start later
-        while (current_time_sensor1 <= current_time_sensor2) {
+        while ((seg_element_index_sensor1 < (seg_length_sensor1 - 1)) &&
+               current_time_sensor1 <= current_time_sensor2) {
           seg_element_index_sensor1++;
 
           frame_track_index_sensor1 =
@@ -96,13 +112,24 @@ void MatchedSegments::simpleMatching(TrackLog &log_sensor1,
 
           current_time_sensor1 = current_frame_sensor1->getTime();
         }
-      } else {
-        continue;
       }
       // after segment_indexes are alligned iterate through sensor1 segment
       // and find timewise closest elements in sensor2 segment
-      while ((seg_element_index_sensor1 < seg_length_sensor1) &&
-             (seg_element_index_sensor2 < seg_length_sensor2)) {
+
+    //   std::cout <<seg_element_index_sensor1 << "," 
+    //             <<seg_length_sensor1 << ","
+    //             <<current_time_sensor1 << ","
+    //             <<seg_start_time_sensor1 << ","
+    //             <<seg_end_time_sensor1 << "  ,  "
+    //             <<seg_element_index_sensor2 << "," 
+    //             <<seg_length_sensor2 << ","
+    //             <<current_time_sensor2 << ","
+    //             <<seg_start_time_sensor2 << ","
+    //             <<seg_end_time_sensor2 << ","
+    //             << std::endl;
+
+      while ( (seg_element_index_sensor1 < (seg_length_sensor1 - 1) ) &&
+             (seg_element_index_sensor2 < (seg_length_sensor2 - 1) )) {
         if (current_time_sensor2 < current_time_sensor1) {
           seg_element_index_sensor2++;
 

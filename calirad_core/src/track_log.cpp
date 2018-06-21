@@ -90,7 +90,6 @@ std::shared_ptr<TrackData>
 TrackLog::getTrackPtr(std::pair<int, int> frame_track_index) {
   std::shared_ptr<TrackFrame> chosen_frame;
   try {
-
     chosen_frame =
         std::make_shared<TrackFrame>(_frame.at(frame_track_index.first));
   } catch (std::out_of_range &ex) {
@@ -98,14 +97,14 @@ TrackLog::getTrackPtr(std::pair<int, int> frame_track_index) {
   }
 
   return chosen_frame->getTrackPtr(frame_track_index.second);
-  
 }
 
 std::shared_ptr<TrackFrame> TrackLog::getFramePtr(int frame_index) {
   try {
     return std::make_shared<TrackFrame>(_frame.at(frame_index));
   } catch (std::out_of_range &ex) {
-    std::cout << "\nOut of range exception caught Frame.\n" << ex.what() << std::endl;
+    std::cout << "\nOut of range exception caught Frame.\n"
+              << ex.what() << std::endl;
   }
 }
 
@@ -115,7 +114,8 @@ std::shared_ptr<Segment> TrackLog::getSegmentPtr(int segment_index) {
   try {
     return std::make_shared<Segment>(_segments.at(segment_index));
   } catch (std::out_of_range &ex) {
-    std::cout << "\nOut of range exception caught Segment.\n" << ex.what() << std::endl;
+    std::cout << "\nOut of range exception caught Segment.\n"
+              << ex.what() << std::endl;
   }
 }
 
@@ -132,6 +132,9 @@ void TrackLog::trackCallback(
 }
 
 void TrackLog::updateSegments(TrackFrame &track_frame, int frame_index) {
+  // std::cout << "frame idx: " << frame_index
+  //           << ", numberOfTracks: " << track_frame.getTrackNumber()
+  //           << std::endl;
   for (int i = 0; i < track_frame.getTrackNumber(); i++) {
     std::shared_ptr<TrackData> current_track = track_frame.getTrackPtr(i);
     int track_id = current_track->getId();
@@ -141,7 +144,7 @@ void TrackLog::updateSegments(TrackFrame &track_frame, int frame_index) {
       _active_segments.at(track_id).linkTrackData(*current_track, frame_index,
                                                   i, track_frame.getTime());
     } catch (std::out_of_range &ex) {
-      std::cout << "update Segments problem" << std::endl;
+      std::cout << "New segment initiated in updateSegments()." << std::endl;
       Segment new_segment(*current_track, frame_index, i,
                           track_frame.getTime());
       _active_segments.insert({track_id, new_segment});
@@ -191,10 +194,17 @@ double Segment::getStartTime() const { return _start_time; }
 double Segment::getEndTime() const { return _end_time; }
 
 std::pair<int, int> Segment::getFrameTrackIndex(int frame_track_index) const {
+  // std::cout << "Index: " << frame_track_index
+  //           << ", Size: " << _frame_track_index.size() << std::endl;
   try {
-    return _frame_track_index.at(frame_track_index);
+    std::pair<int, int> return_value;
+    return_value = _frame_track_index.at(frame_track_index);
+    // std::cout << return_value.first << "," << return_value.second <<  std::endl; 
+    return return_value;
+   
   } catch (std::out_of_range &ex) {
-    std::cout << "\nOut of range exception caught Segment FrameTrack.\n" << ex.what() << std::endl;
+    std::cout << "\nOut of range exception caught Segment FrameTrack.\n"
+              << ex.what() << std::endl;
   }
 }
 

@@ -39,7 +39,7 @@ public:
   TrackFrame();
   TrackFrame(const track_msgs::Track3Array::ConstPtr &track_array);
   std::shared_ptr<TrackData> getTrackPtr(int track_index);
-  double getTime() ;
+  double getTime();
   void setTime(double time);
   int getTrackNumber();
 

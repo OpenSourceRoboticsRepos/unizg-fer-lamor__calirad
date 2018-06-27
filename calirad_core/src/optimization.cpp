@@ -2,6 +2,8 @@
 
 using namespace calirad;
 
+#define  CALIRAD_DEG_TO_RAD 0.0174532925
+
 NonLinRotationOpt::NonLinRotationOpt() {
   _roll = 0.0;
   _pitch = 0.0;
@@ -24,10 +26,11 @@ void NonLinRotationOpt::solve() {
 
 Eigen::Vector3d NonLinRotationOpt::getEulerAngles() {
   Eigen::Vector3d euler_angles;
-  euler_angles[0] = _roll;
-  euler_angles[1] = _pitch;
-  euler_angles[2] = _yaw;
+  euler_angles[0] = _roll * CALIRAD_DEG_TO_RAD;
+  euler_angles[1] = _pitch * CALIRAD_DEG_TO_RAD;
+  euler_angles[2] = _yaw * CALIRAD_DEG_TO_RAD;
   std::cout << "Roll:" << _roll << " , Pitch: " << _pitch << " , Yaw: " << _yaw
             << std::endl;
+            return euler_angles;
 }
 

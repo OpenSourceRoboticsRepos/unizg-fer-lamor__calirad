@@ -78,6 +78,7 @@ public:
   std::shared_ptr<Segment> getSegmentPtr(int segment_index);
   int getSegmentNumber();
   std::shared_ptr<TrackData> getTrackPtr(std::pair<int, int> frame_track_index);
+  std::string getFrameId(); 
 
 private:
   void trackCallback(const track_msgs::Track3Array::ConstPtr &tracks_msg);

@@ -119,6 +119,8 @@ std::shared_ptr<Segment> TrackLog::getSegmentPtr(int segment_index) {
   }
 }
 
+std::string TrackLog::getFrameId(){ return _frame_id;}
+
 void TrackLog::trackCallback(
     const track_msgs::Track3Array::ConstPtr &tracks_msg) {
   _last_frame_timestamp = tracks_msg->header.stamp.toSec();
@@ -210,3 +212,4 @@ std::pair<int, int> Segment::getFrameTrackIndex(int frame_track_index) const {
 
 int Segment::getSegmentLength() const { return _frame_track_index.size(); }
 int Segment::getId() const { return _id; };
+

@@ -34,6 +34,8 @@ private:
   TrackLog _log_sensor2;
   MatchedSegments _matched_segments;
   tf2::Transform _s1_to_s2_transform;
+  tf2_ros::Buffer _tfBuffer;
+  
 };
 } // namespace calirad
 

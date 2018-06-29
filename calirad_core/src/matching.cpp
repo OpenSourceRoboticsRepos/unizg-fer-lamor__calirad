@@ -86,7 +86,7 @@ void MatchedSegments::simpleMatching(TrackLog &log_sensor1,
         // std::cout << "sensor2 early" << std::endl;
         while ((seg_element_index_sensor2 < (seg_length_sensor2 - 1)) &&
                current_time_sensor2 <= current_time_sensor1) {
-          std::cout << seg_element_index_sensor2 << std::endl;
+        //   std::cout << seg_element_index_sensor2 << std::endl;
           seg_element_index_sensor2++;
 
           frame_track_index_sensor2 =

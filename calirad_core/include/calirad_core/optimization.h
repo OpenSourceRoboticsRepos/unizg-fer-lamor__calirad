@@ -19,7 +19,9 @@ public:
                          Eigen::Vector3d vector_sensor2);
   void solve();
   Eigen::Vector3d getEulerAngles();
-//    getRotationMatrix();
+  Eigen::Vector3d getAngleAxis();
+  void getQuaternion(double *q);
+  //    getRotationMatrix();
 
 private:
   ceres::Problem _problem;
@@ -28,18 +30,18 @@ private:
   double _roll;
   double _pitch;
   double _yaw;
+  double _angle_axis[3];
 
   struct VectorResidual {
     VectorResidual(Eigen::Vector3d vector_sensor1,
-                        Eigen::Vector3d vector_sensor2)
+                   Eigen::Vector3d vector_sensor2)
         : _vector_sensor1(vector_sensor1), _vector_sensor2(vector_sensor2) {}
 
     template <typename T>
-    bool operator()(const T *const roll, const T *const pitch, const T *const yaw,
-                    T *residual) const {
+    bool operator()(const T *const angle_axis, T *residual) const {
       T R[9];
-      T euler_angles[3];
-      T angle_axis[3];
+      // T euler_angles[3];
+      // T angle_axis[3];
       T s1_vector_sensor2[3];
       T s2_vector_sensor2[3];
       T s1_vector_sensor1[3];
@@ -52,14 +54,21 @@ private:
       s2_vector_sensor2[1] = T(_vector_sensor2[1]);
       s2_vector_sensor2[2] = T(_vector_sensor2[2]);
 
-      euler_angles[0] = *pitch;
-      euler_angles[1] = *roll;
-      euler_angles[2] = *yaw;
-
-      ceres::EulerAnglesToRotationMatrix(euler_angles, 3, R);
-      ceres::RotationMatrixToAngleAxis(R, angle_axis);
       ceres::AngleAxisRotatePoint(angle_axis, s2_vector_sensor2,
                                   s1_vector_sensor2);
+
+      // std::cout << "----------------\n";
+      // std::cout << "angle_axis: " << angle_axis[0] << "," << angle_axis[1]
+      //           << "," << angle_axis[2] << std::endl;
+      // std::cout << "s1_vector_sensor1: " << s1_vector_sensor1[0] << ","
+      //           << s1_vector_sensor1[1] << "," << s1_vector_sensor1[2]
+      //           << std::endl;
+      // std::cout << "s2_vector_sensor2: " << s2_vector_sensor2[0] << ","
+      //           << s2_vector_sensor2[1] << "," << s2_vector_sensor2[2]
+      //           << std::endl;
+      // std::cout << "s1_vector_sensor2: " << s1_vector_sensor2[0] << ","
+      //           << s1_vector_sensor2[1] << "," << s1_vector_sensor2[2]
+      //           << std::endl;
 
       residual[0] = s1_vector_sensor2[0] - s1_vector_sensor1[0];
       residual[1] = s1_vector_sensor2[1] - s1_vector_sensor1[1];
@@ -73,16 +82,6 @@ private:
     const Eigen::Vector3d _vector_sensor2;
   };
 };
-
-class dummy
-{
-public:
-    dummy();
-
-private:
-    NonLinRotationOpt dummy_opt;
-};
-
 }
 
 #endif

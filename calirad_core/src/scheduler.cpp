@@ -33,9 +33,12 @@ void Scheduler::timerCallback(const ros::TimerEvent &event) {
   _matched_segments.clearMatches();
   _matched_segments.simpleMatching(_log_sensor1, _log_sensor2);
 
+  int number_of_matches = _matched_segments._matches.size();
   std::cout << "Number of matches: " << _matched_segments._matches.size()
             << std::endl;
-  matchesToNonLinRotationOpt();
+  if (number_of_matches) {
+    matchesToNonLinRotationOpt();
+  }
 
   broadcastEstimatedTransform();
 
@@ -69,13 +72,30 @@ void Scheduler::matchesToNonLinRotationOpt() {
     non_lin_rotation_opt.addCorrespondence(vel_sensor1, vel_sensor2);
   }
   non_lin_rotation_opt.solve();
-  Eigen::Vector3d euler_angles = non_lin_rotation_opt.getEulerAngles();
-  tf2::Quaternion q;
-  q.setEuler(euler_angles[0], euler_angles[1], euler_angles[2]);
-  std::cout << euler_angles[0] << ","
-            << euler_angles[1] << ","
-            << euler_angles[2] << "," << std::endl;
-  _s1_to_s2_transform.setRotation(q);
+
+  // double quaternion[4];
+  // non_lin_rotation_opt.getQuaternion(quaternion);
+
+  Eigen::Vector3d angle_axis = non_lin_rotation_opt.getAngleAxis();
+  double angle = angle_axis.norm();
+  Eigen::Vector3d axis;
+  if (angle != 0.0) {
+    axis = angle_axis.normalized();
+  } else {
+    axis << 0, 0, 1;
+  }
+
+  
+
+  tf2::Vector3 tf2_axis(axis[0], axis[1], axis[2]);
+
+  std::cout << angle_axis[0] << "," << angle_axis[1] << "," << angle_axis[2]
+            << " , " << angle << " , " << tf2_axis[0] << "," << tf2_axis[1] << ","
+            << tf2_axis[2] << std::endl;
+
+  tf2::Quaternion tf2_quaternion(tf2_axis, angle);
+
+  _s1_to_s2_transform.setRotation(tf2_quaternion);
 }
 
 // forward-declaration of functions since they are defined in buffer_core.cpp,
@@ -91,8 +111,7 @@ void transformTF2ToMsg(const tf2::Transform &tf2,
 }
 
 void Scheduler::broadcastEstimatedTransform() {
-  tf2_ros::Buffer tfBuffer;
-  tf2_ros::TransformListener tfListener(tfBuffer);
+  tf2_ros::TransformListener tfListener(_tfBuffer);
 
   std::string frame_id_sensor1 = _log_sensor1.getFrameId();
   std::string frame_id_sensor2 = _log_sensor2.getFrameId();
@@ -101,29 +120,44 @@ void Scheduler::broadcastEstimatedTransform() {
   std::cout << frame_id_sensor1 << std::endl;
 
   // // problem with lookupTransform
-  // try {
+  try {
+    // tfListener.waitForTransform('sensor1',"base_link", ros::Time(0),
+    // ros::Duration(10.0) );
+    bl_to_s1_transform_stamped = _tfBuffer.lookupTransform(
+        "base_link", "sensor1", ros::Time(0), ros::Duration(0.5));
+    // std::cout << "BU" << std::endl;
+  } catch (tf2::TransformException &ex) {
+    ROS_WARN("%s", ex.what());
+    return;
+  }
 
-  //   bl_to_s1_transform_stamped =
-  //       tfBuffer.lookupTransform("sensor1", "base_link", ros::Time(0));
-  // } catch (tf2::TransformException &ex) {
-  //   ROS_WARN("%s", ex.what());
-  //   return;
-  // }
+  tf2::Transform bl_to_s1_transform;
+  tf2::transformMsgToTF2(bl_to_s1_transform_stamped.transform,
+                         bl_to_s1_transform);
 
-  // tf2::Transform bl_to_s1_transform;
-  // tf2::transformMsgToTF2(bl_to_s1_transform_stamped.transform,
-  //                        bl_to_s1_transform);
-
-  // tf2::Transform bl_to_s2_transform = bl_to_s1_transform *
-  // _s1_to_s2_transform;
+  tf2::Transform bl_to_s2_transform = bl_to_s1_transform * _s1_to_s2_transform;
 
   // end of problem
 
-  tf2::Transform bl_to_s2_transform = _s1_to_s2_transform;
-  std::cout << bl_to_s2_transform.getRotation().x() << ","
-            << bl_to_s2_transform.getRotation().y() << ","
-            << bl_to_s2_transform.getRotation().z() << ","
-            << bl_to_s2_transform.getRotation().getW() << "," << std::endl;
+  // tf2::Transform bl_to_s2_transform = _s1_to_s2_transform;
+
+  std::cout << "base link to s2: "
+            << bl_to_s2_transform.getRotation().getAxis().x() << ","
+            << bl_to_s2_transform.getRotation().getAxis().y() << ","
+            << bl_to_s2_transform.getRotation().getAxis().z() << ",   "
+            << bl_to_s2_transform.getRotation().getAngle() << "," << std::endl;
+
+  std::cout << "base link to s1: "
+            << bl_to_s1_transform.getRotation().getAxis().x() << ","
+            << bl_to_s1_transform.getRotation().getAxis().y() << ","
+            << bl_to_s1_transform.getRotation().getAxis().z() << ",   "
+            << bl_to_s1_transform.getRotation().getAngle() << "," << std::endl;
+
+  std::cout << "s1 to s2: " << _s1_to_s2_transform.getRotation().getAxis().x()
+            << "," << _s1_to_s2_transform.getRotation().getAxis().y() << ","
+            << _s1_to_s2_transform.getRotation().getAxis().z() << ",   "
+            << _s1_to_s2_transform.getRotation().getAngle() << "," << std::endl;
+
   static tf2_ros::TransformBroadcaster br;
   geometry_msgs::TransformStamped bl_to_s2_transform_stamped;
 

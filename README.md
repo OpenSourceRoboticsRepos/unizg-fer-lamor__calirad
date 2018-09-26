@@ -3,7 +3,7 @@
 
 This ROS toolbox is an implementation of trackig-based calibration  accompanying the [Spatio-Temporal Multisensor Calibration based on Gaussian Processes Target Tracking](https://lamor.fer.hr/images/50020776/Persic2019.pdf) paper (submitted to ICRA 2019). 
 
-The toolbox currently supports a only extrinsic calibration. 
+The toolbox currently only supports extrinsic calibration. 
 Temporal calibration based on Gaussian Processes implemented by ESGPR library (bitbucket.org/unizg-fer-lamor/esgpr)
 is coming soon. Estimated date of arrival is end of October 2018.
 Matlab implementation of the algorithm is already available upon request.

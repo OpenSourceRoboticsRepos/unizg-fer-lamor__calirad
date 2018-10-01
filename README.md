@@ -12,9 +12,15 @@ Matlab implementation of the algorithm is already available upon request.
 
 #### PREREQUISITES
 
-* ceres solver
-* eigen3 library
-* ROS
+##### [Ceres](http://ceres-solver.org/)
+[Installation instructions](http://ceres-solver.org/installation.html)
+##### [Eigen](http://eigen.tuxfamily.org/index.php?title=Main_Page)
+Install with:
+```
+sudo apt install libeigen3-dev
+```
+##### [ROS](http://www.ros.org/)
+
 
 #### TO DO
 

@@ -5,7 +5,7 @@ This ROS toolbox is an implementation of trackig-based calibration  accompanying
 
 The toolbox currently only supports extrinsic calibration. 
 Temporal calibration based on Gaussian Processes implemented by [ESGPR](bitbucket.org/unizg-fer-lamor/esgpr) library 
-is coming soon. Estimated date of arrival is end of October 2018.
+is coming soon. Estimated date of arrival is end of November 2018.
 Matlab implementation of the algorithm is already available upon request.
 
 -----

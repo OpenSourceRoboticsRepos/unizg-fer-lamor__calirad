@@ -30,16 +30,7 @@ int main(int argc, char *argv[]) {
 
   ros::NodeHandle nh(""), nh_param("~");
 
-// test if it is unnecessary
-//   std::shared_ptr<calirad::TrackLog> log_sensor1 =
-//       std::make_shared<calirad::TrackLog>(calirad::TrackLog("/tracks_sensor1"));
-
-//   std::shared_ptr<calirad::TrackLog> log_sensor2 =
-//       std::make_shared<calirad::TrackLog>(calirad::TrackLog("/tracks_sensor2"));
-
-  calirad::Scheduler scheduler(nh, "/tracks_sensor1", "/tracks_sensor2");
-
-  // scheduler.setTrackLogs(log_sensor1, log_sensor2);
+  calirad::Scheduler scheduler(nh, "tracks_sensor1", "tracks_sensor2");
 
   scheduler.setTimerDuration(ros::Duration(1 / CALIRAD_OPTIMIZATION_RATE));
 

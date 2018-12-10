@@ -29,34 +29,39 @@
 #include <memory>
 #include <string>
 #include <tf2/LinearMath/Transform.h>
-#include <tf2/buffer_core.h>
+
 #include <tf2_ros/transform_broadcaster.h>
 #include <tf2_ros/transform_listener.h>
 
 namespace calirad {
 #define CALIRAD_OPTIMIZATION_RATE 1
 
+/** \brief Class that handles tasks: data collection, calibration.
+*
+Scheduler is a class which implements subscribers to sensors that log the data
+using the TrackLog class.
+Additionally, it uses ros::Timer to periodically perform calibration on
+available data.
+Finally, it exports the resut of calibration through tf2::Transform.
+*/
 class Scheduler {
 public:
   Scheduler(ros::NodeHandle nh, std::string subscribed_topic_sensor1,
             std::string subscribed_topic_sensor2);
-  // void setTrackLogs(std::shared_ptr<TrackLog> track_log_1,
-  // std::shared_ptr<TrackLog> track_log_2);
   void setTimerDuration(ros::Duration duration);
   void broadcastEstimatedTransform();
 
 private:
   void timerCallback(const ros::TimerEvent &event);
   void matchesToNonLinRotationOpt();
-  ros::Timer _timer;
-  ros::NodeHandle _nh;
-  TrackLog _log_sensor1;
-  TrackLog _log_sensor2;
-  MatchedSegments _matched_segments;
-  tf2::Transform _s1_to_s2_transform;
-  tf2_ros::Buffer _tfBuffer;
-  
+  ros::Timer timer_;
+  ros::NodeHandle nh_;
+  TrackLog log_sensor1_;
+  TrackLog log_sensor2_;
+  MatchedSegments matched_segments_;
+  tf2::Transform s1_to_s2_transform_;
+  tf2_ros::Buffer tf_buffer_;
 };
 } // namespace calirad
 
-#endif
+#endif // CALRAD_SCHEDULER_H

@@ -17,8 +17,8 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
- 
- #ifndef CALRAD_MATCHING_H
+
+#ifndef CALRAD_MATCHING_H
 #define CALRAD_MATCHING_H
 
 #include <calirad_core/track_log.h>
@@ -29,6 +29,14 @@
 namespace calirad {
 #define CALIRAD_MATCH_TIME_DIFF_THRESHOLD 0.05
 
+/** \brief Class that handles tasks: data collection, calibration.
+*
+Scheduler is a class which implements subscribers to sensors that log the data
+using the TrackLog class.
+Additionally, it uses ros::Timer to periodically perform calibration on
+available data.
+Finally, it exports the resut of calibration through tf2::Transform.
+*/
 class MatchElement {
 public:
   MatchElement(std::pair<int, int> index_sensor1,
@@ -38,25 +46,29 @@ public:
   std::pair<int, int> getIndexSegments();
 
 private:
-  std::pair<int, int> _index_sensor1;
-  std::pair<int, int> _index_sensor2;
-  std::pair<int, int> _segments;
+  std::pair<int, int> index_sensor1_;
+  std::pair<int, int> index_sensor2_;
+  std::pair<int, int> segments_;
 };
 
+/** \brief Class that matches Segments.
+*
+MatchedSegments class creates matches between segments through a number of
+possible algorithms: simpleMatching(), simpleGPMatching(),...
+*/
 class MatchedSegments {
 public:
   MatchedSegments();
-  //   MatchedSegments(std::shared_ptr<TrackLog> log_sensor1,
-  //                   std::shared_ptr<TrackLog> log_sensor2);
   void clearMatches();
+  /**
+  Method simpleMatching() creates matching by assuming zero time-delay and
+  connects sensor reading to first closest correspondence.
+  */
   void simpleMatching(TrackLog &log_sensor1, TrackLog &log_sensor2);
-  //   void addMatches(const TrackLog &log_sensor1, const TrackLog
-  //   &log_sensor2);
-  std::vector<MatchElement> _matches;
+  void simpleGPMatching(TrackLog &log_sensor1, TrackLog &log_sensor2);
+  std::vector<MatchElement> matches_;
 
 private:
-  //   const TrackLog &_log_sensor1;
-  //   const TrackLog &_log_sensor2;
 };
 
 } // namespace calirad

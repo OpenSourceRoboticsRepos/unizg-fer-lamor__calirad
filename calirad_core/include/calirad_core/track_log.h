@@ -23,6 +23,7 @@
 
 #include "track_msgs/Track3Array.h"
 #include <Eigen/Dense>
+#include <esgpr/core/gp_regression.h>
 #include <memory>
 #include <ros/ros.h>
 #include <unordered_map>
@@ -31,29 +32,44 @@
 namespace calirad {
 #define CALIRAD_SEGMENT_TIMEOUT 1.0
 #define CALIRAD_SEGMENT_MAX_DURATION 5.0
+
+/** \brief Class that logs data about a single track in a signle time frame.
+*
+TrackData contains basic information about a unique track determined by an ID
+and it is part of a higher class TrackFrame.
+*/
 class TrackData {
 public:
   TrackData();
   TrackData(const track_msgs::Track3 &track);
+  TrackData(const track_msgs::Track3 &track, const double time);
   Eigen::Vector3d getPos() const;
   Eigen::Vector3d getVel() const;
   Eigen::Vector3d getAcc() const;
+  double getTime() const;
   int getStatus() const;
   int getId() const;
   void setPos(const double x, const double y, const double z);
   void setVel(const double x, const double y, const double z);
   void setAcc(const double x, const double y, const double z);
+  void setTime(const double time);
   void setStatus(const int status);
   void setId(const int id);
 
 private:
-  Eigen::Vector3d _pos;
-  Eigen::Vector3d _vel;
-  Eigen::Vector3d _acc;
-  int _status;
-  int _id;
+  Eigen::Vector3d pos_;
+  Eigen::Vector3d vel_;
+  Eigen::Vector3d acc_;
+  double time_;
+  int status_;
+  int id_;
 };
 
+/** \brief Class that logs data about all tracks in a signle time frame.
+*
+TrackFrame contains a vector of TrackData elements which are found wihtin the
+time frame available by getTime() method.
+*/
 class TrackFrame {
 public:
   TrackFrame();
@@ -64,32 +80,58 @@ public:
   int getTrackNumber();
 
 private:
-  std::vector<TrackData> _track;
-  int _track_number;
-  double _time;
+  std::vector<TrackData> track_;
+  int track_number_;
+  double time_;
 };
 
+/** \brief Class that connects mulitple TrackData through time.
+*
+Segment class provides a timeseries that provides links to TrackData about a
+unique track. Method linkTrackData() attaches a new TrackData defined by frame
+index and track index. Method getFrameTrackIndex() returns the same index pair
+(frame + track) for the n-th element of the Segment.
+*/
 class Segment {
 public:
   Segment(const TrackData &track_data, const int frame_index,
           const int track_index, double frame_time);
   void linkTrackData(const TrackData &track_data, const int frame_index,
                      const int track_index, double frame_time);
-  double getStartTime() const; // to implement
-  double getEndTime() const;   // to implement
+  void linkTrackData(const std::shared_ptr<TrackData> track_data,
+                     const int frame_index, const int track_index,
+                     double frame_time);
+  double getStartTime() const;
+  double getEndTime() const;
   std::pair<int, int> getFrameTrackIndex(int frame_track_index) const;
   int getSegmentLength() const;
   int getId() const;
+  void GPRegression();
 
 private:
-  double _start_time;
-  double _end_time;
-  std::vector<std::pair<int, int>> _frame_track_index;
-  int _length;
-  int _id;
-  bool _is_active;
+  double start_time_;
+  double end_time_;
+  std::vector<std::pair<int, int>> frame_track_index_;
+  std::vector<std::shared_ptr<TrackData>> track_data_ptr_;
+  int length_;
+  int id_;
+  bool is_active_;
+  GPReg<ConstAcc3, 100, 9, 3> gp_regression_;
 };
 
+/** \brief Class that logs track data and handles it through Segments.
+*
+TrackLog class subscribes to topic <subscribed_topic> of type
+track_msgs::Track3Array and logs each frame wihtin the trackCallback method.
+Within the callback, ROS message is copied to TrackFrame object and appended to
+the end of the vector frame_ which logs all the track frames.
+Afterwards, updateSegment() method tries to append track data of individual
+track
+of corresponding active_segments_; if not possible, it initiates new segments.
+Lastly, manageSegments() moves active segments to finished if they are too long
+or timeout occured. After a segment is declared finished, Gaussian Process (GP)
+regresion if estimated for it.
+*/
 class TrackLog {
 public:
   TrackLog(std::string subscribed_topic);
@@ -98,20 +140,19 @@ public:
   std::shared_ptr<Segment> getSegmentPtr(int segment_index);
   int getSegmentNumber();
   std::shared_ptr<TrackData> getTrackPtr(std::pair<int, int> frame_track_index);
-  std::string getFrameId(); 
+  std::string getFrameId();
 
 private:
   void trackCallback(const track_msgs::Track3Array::ConstPtr &tracks_msg);
   void updateSegments(TrackFrame &track_frame, const int frame_index);
   void manageSegments();
-  std::vector<TrackFrame> _frame;
+  std::vector<TrackFrame> frame_;
   ros::Subscriber sub_;
   ros::NodeHandle n_;
-  std::string _frame_id;
-  std::vector<Segment> _segments;
-  std::unordered_map<int, Segment> _active_segments;
-  double _last_frame_timestamp;
-  /* data */
+  std::string frame_id_;
+  std::vector<Segment> segments_;
+  std::unordered_map<int, Segment> active_segments_;
+  double last_frame_timestamp_;
 };
 
 } // namespace calirad

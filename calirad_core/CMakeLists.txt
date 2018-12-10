@@ -11,6 +11,7 @@ find_package(catkin REQUIRED COMPONENTS
   roscpp track_msgs cmake_modules tf2 tf2_ros geometry_msgs)
 find_package(Eigen REQUIRED)
 find_package(Ceres REQUIRED)
+find_library(ESGPR_LIB esgpr)
 include_directories(${CERES_INCLUDE_DIRS})
 
 ## System dependencies are found with CMake's conventions
@@ -205,6 +206,7 @@ add_library(track_log
 add_dependencies(track_log ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
 target_link_libraries(track_log
   ${catkin_LIBRARIES}
+  ${ESGPR_LIB}
 )
 add_library(optimization
   src/optimization.cpp

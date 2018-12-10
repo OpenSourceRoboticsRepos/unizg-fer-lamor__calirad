@@ -28,68 +28,83 @@ TrackData::TrackData(){
 };
 
 TrackData::TrackData(const track_msgs::Track3 &track) {
-  _pos[0] = track.pos.x;
-  _pos[1] = track.pos.y;
-  _pos[2] = track.pos.z;
-  _vel[0] = track.vel.x;
-  _vel[1] = track.vel.y;
-  _vel[2] = track.vel.z;
-  _acc[0] = track.acc.x;
-  _acc[1] = track.acc.y;
-  _acc[2] = track.acc.z;
-  _id = track.id;
-  _status = track.status;
+  pos_[0] = track.pos.x;
+  pos_[1] = track.pos.y;
+  pos_[2] = track.pos.z;
+  vel_[0] = track.vel.x;
+  vel_[1] = track.vel.y;
+  vel_[2] = track.vel.z;
+  acc_[0] = track.acc.x;
+  acc_[1] = track.acc.y;
+  acc_[2] = track.acc.z;
+  id_ = track.id;
+  status_ = track.status;
+};
+TrackData::TrackData(const track_msgs::Track3 &track, const double frame_time) {
+  pos_[0] = track.pos.x;
+  pos_[1] = track.pos.y;
+  pos_[2] = track.pos.z;
+  vel_[0] = track.vel.x;
+  vel_[1] = track.vel.y;
+  vel_[2] = track.vel.z;
+  acc_[0] = track.acc.x;
+  acc_[1] = track.acc.y;
+  acc_[2] = track.acc.z;
+  id_ = track.id;
+  status_ = track.status;
+  time_ = frame_time;
 };
 
-Eigen::Vector3d TrackData::getPos() const { return _pos; }
-Eigen::Vector3d TrackData::getVel() const { return _vel; }
-Eigen::Vector3d TrackData::getAcc() const { return _acc; }
-int TrackData::getStatus() const { return _status; }
-int TrackData::getId() const { return _id; }
+Eigen::Vector3d TrackData::getPos() const { return pos_; }
+Eigen::Vector3d TrackData::getVel() const { return vel_; }
+Eigen::Vector3d TrackData::getAcc() const { return acc_; }
+double TrackData::getTime() const { return time_; }
+int TrackData::getStatus() const { return status_; }
+int TrackData::getId() const { return id_; }
 void TrackData::setPos(double x, double y, double z) {
-  _pos[0] = x;
-  _pos[1] = y;
-  _pos[2] = z;
+  pos_[0] = x;
+  pos_[1] = y;
+  pos_[2] = z;
 }
 void TrackData::setVel(double x, double y, double z) {
-  _vel[0] = x;
-  _vel[1] = y;
-  _vel[2] = z;
+  vel_[0] = x;
+  vel_[1] = y;
+  vel_[2] = z;
 }
 void TrackData::setAcc(double x, double y, double z) {
-  _acc[0] = x;
-  _acc[1] = y;
-  _acc[2] = z;
+  acc_[0] = x;
+  acc_[1] = y;
+  acc_[2] = z;
 }
-void TrackData::setStatus(int status) { _status = status; }
-void TrackData::setId(int id) { _id = id; }
+void TrackData::setStatus(int status) { status_ = status; }
+void TrackData::setTime(double frame_time) { time_ = frame_time; }
+void TrackData::setId(int id) { id_ = id; }
 
 ///////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////
 
 // TrackFrame member functions.
-TrackFrame::TrackFrame() { _track_number = 0; }
+TrackFrame::TrackFrame() { track_number_ = 0; }
 
 TrackFrame::TrackFrame(const track_msgs::Track3Array::ConstPtr &track_array) {
-  _track_number = 0;
-  _time = track_array->header.stamp.toSec();
-  // std::cout << _time << std::endl;
+  track_number_ = 0;
+  time_ = track_array->header.stamp.toSec();
   for (size_t i = 0; i < track_array->tracks.size(); i++) {
     if (track_array->tracks[i].status > 0) {
-      TrackData track_data(track_array->tracks[i]);
-      _track.push_back(track_data);
-      _track_number++;
+      TrackData track_data(track_array->tracks[i], time_);
+      track_.push_back(track_data);
+      track_number_++;
     }
   }
 }
 
-double TrackFrame::getTime() { return _time; }
-void TrackFrame::setTime(double time) { _time = time; }
-int TrackFrame::getTrackNumber() { return _track.size(); }
+double TrackFrame::getTime() { return time_; }
+void TrackFrame::setTime(double time) { time_ = time; }
+int TrackFrame::getTrackNumber() { return track_.size(); }
 
 std::shared_ptr<TrackData> TrackFrame::getTrackPtr(int track_index) {
   try {
-    return std::make_shared<TrackData>(_track.at(track_index));
+    return std::make_shared<TrackData>(track_.at(track_index));
   } catch (std::out_of_range &ex) {
     std::cout << "\nOut of range exception caught.\n" << ex.what() << std::endl;
   }
@@ -104,87 +119,86 @@ TrackLog::TrackLog(std::string subscribed_topic) {
                       this);
 }
 
-int TrackLog::getFrameNumber() { return _frame.size(); }
+int TrackLog::getFrameNumber() { return frame_.size(); }
 
 std::shared_ptr<TrackData>
 TrackLog::getTrackPtr(std::pair<int, int> frame_track_index) {
-  std::shared_ptr<TrackFrame> chosen_frame;
+  std::shared_ptr<TrackFrame> chosenframe_;
   try {
-    chosen_frame =
-        std::make_shared<TrackFrame>(_frame.at(frame_track_index.first));
+    chosenframe_ =
+        std::make_shared<TrackFrame>(frame_.at(frame_track_index.first));
   } catch (std::out_of_range &ex) {
     std::cout << "\nOut of range exception caught.\n" << ex.what() << std::endl;
   }
 
-  return chosen_frame->getTrackPtr(frame_track_index.second);
+  return chosenframe_->getTrackPtr(frame_track_index.second);
 }
 
 std::shared_ptr<TrackFrame> TrackLog::getFramePtr(int frame_index) {
   try {
-    return std::make_shared<TrackFrame>(_frame.at(frame_index));
+    return std::make_shared<TrackFrame>(frame_.at(frame_index));
   } catch (std::out_of_range &ex) {
     std::cout << "\nOut of range exception caught Frame.\n"
               << ex.what() << std::endl;
   }
 }
 
-int TrackLog::getSegmentNumber() { return _segments.size(); }
+int TrackLog::getSegmentNumber() { return segments_.size(); }
 
 std::shared_ptr<Segment> TrackLog::getSegmentPtr(int segment_index) {
   try {
-    return std::make_shared<Segment>(_segments.at(segment_index));
+    return std::make_shared<Segment>(segments_.at(segment_index));
   } catch (std::out_of_range &ex) {
     std::cout << "\nOut of range exception caught Segment.\n"
               << ex.what() << std::endl;
   }
 }
 
-std::string TrackLog::getFrameId(){ return _frame_id;}
+std::string TrackLog::getFrameId() { return frame_id_; }
 
 void TrackLog::trackCallback(
     const track_msgs::Track3Array::ConstPtr &tracks_msg) {
-  _last_frame_timestamp = tracks_msg->header.stamp.toSec();
+  last_frame_timestamp_ = tracks_msg->header.stamp.toSec();
   TrackFrame track_frame(tracks_msg);
   if (track_frame.getTrackNumber()) {
     int frame_index = getFrameNumber();
-    _frame.push_back(track_frame);
+    frame_.push_back(track_frame);
     updateSegments(track_frame, frame_index);
   }
   manageSegments();
 }
 
 void TrackLog::updateSegments(TrackFrame &track_frame, int frame_index) {
-  // std::cout << "frame idx: " << frame_index
-  //           << ", numberOfTracks: " << track_frame.getTrackNumber()
-  //           << std::endl;
   for (int i = 0; i < track_frame.getTrackNumber(); i++) {
     std::shared_ptr<TrackData> current_track = track_frame.getTrackPtr(i);
     int track_id = current_track->getId();
-    // if track with unique_id is not in the map of active segments, initialize
+    // if track with uniqueid_ is not in the map of active segments, initialize
     // segment
     try {
-      _active_segments.at(track_id).linkTrackData(*current_track, frame_index,
+      active_segments_.at(track_id).linkTrackData(*current_track, frame_index,
                                                   i, track_frame.getTime());
     } catch (std::out_of_range &ex) {
       std::cout << "New segment initiated in updateSegments()." << std::endl;
       Segment new_segment(*current_track, frame_index, i,
                           track_frame.getTime());
-      _active_segments.insert({track_id, new_segment});
+      active_segments_.insert({track_id, new_segment});
     }
   }
 };
 
 void TrackLog::manageSegments() {
-  for (auto it = _active_segments.cbegin(); it != _active_segments.cend();) {
-    double time_diff = _last_frame_timestamp - it->second.getEndTime();
+  for (auto it = active_segments_.cbegin(); it != active_segments_.cend();) {
+    double time_diff = last_frame_timestamp_ - it->second.getEndTime();
     double segment_length = it->second.getEndTime() - it->second.getStartTime();
 
     bool segment_timeout = time_diff > CALIRAD_SEGMENT_TIMEOUT;
     bool segment_too_long = segment_length > CALIRAD_SEGMENT_MAX_DURATION;
 
     if (segment_timeout || segment_too_long) {
-      _segments.push_back(it->second);
-      _active_segments.erase(it++);
+      Segment current_segment = it->second;
+      current_segment.GPRegression();
+      segments_.push_back(current_segment);
+      active_segments_.erase(it++);
     } else {
       ++it;
     }
@@ -198,38 +212,62 @@ void TrackLog::manageSegments() {
 
 Segment::Segment(const TrackData &track_data, const int frame_index,
                  const int track_index, double frame_time) {
-  _start_time = _end_time = frame_time;
-  _length = 1;
-  _frame_track_index.push_back(std::make_pair(frame_index, track_index));
-  _id = track_data.getId();
-  _is_active = true;
+  start_time_ = end_time_ = frame_time;
+  length_ = 1;
+  frame_track_index_.push_back(std::make_pair(frame_index, track_index));
+  id_ = track_data.getId();
+  is_active_ = true;
 }
 
 void Segment::linkTrackData(const TrackData &track_data, const int frame_index,
                             const int track_index, double frame_time) {
-  _end_time = frame_time;
-  _length++;
-  _frame_track_index.push_back(std::make_pair(frame_index, track_index));
+  end_time_ = frame_time;
+  length_++;
+  frame_track_index_.push_back(std::make_pair(frame_index, track_index));
 }
 
-double Segment::getStartTime() const { return _start_time; }
-double Segment::getEndTime() const { return _end_time; }
+void Segment::linkTrackData(const std::shared_ptr<TrackData> track_data_ptr,
+                            const int frame_index, const int track_index,
+                            double frame_time) {
+  end_time_ = frame_time;
+  length_++;
+  frame_track_index_.push_back(std::make_pair(frame_index, track_index));
+  track_data_ptr_.push_back(track_data_ptr);
+}
+
+double Segment::getStartTime() const { return start_time_; }
+double Segment::getEndTime() const { return end_time_; }
 
 std::pair<int, int> Segment::getFrameTrackIndex(int frame_track_index) const {
-  // std::cout << "Index: " << frame_track_index
-  //           << ", Size: " << _frame_track_index.size() << std::endl;
   try {
     std::pair<int, int> return_value;
-    return_value = _frame_track_index.at(frame_track_index);
-    // std::cout << return_value.first << "," << return_value.second <<  std::endl; 
+    return_value = frame_track_index_.at(frame_track_index);
     return return_value;
-   
+
   } catch (std::out_of_range &ex) {
     std::cout << "\nOut of range exception caught Segment FrameTrack.\n"
               << ex.what() << std::endl;
   }
 }
 
-int Segment::getSegmentLength() const { return _frame_track_index.size(); }
-int Segment::getId() const { return _id; };
+int Segment::getSegmentLength() const { return frame_track_index_.size(); }
+int Segment::getId() const { return id_; };
 
+void Segment::GPRegression() {
+  Eigen::Matrix<double, 3, 1> measurement;
+  double frame_time = 0;
+  for (size_t i = 0; i < getSegmentLength(); i++) {
+    measurement = track_data_ptr_[i]->getPos();
+    frame_time = track_data_ptr_[i]->getTime();
+    gp_regression_.addMeasurement(&measurement, frame_time);
+  }
+  gp_regression_.constructAinv();
+  gp_regression_.constructC();
+  gp_regression_.constructRinv();
+  gp_regression_.constructQinv();
+  gp_regression_.constructXprior();
+  gp_regression_.constructPpriorInv();
+
+  gp_regression_.calculateXposterior();
+  return;
+};

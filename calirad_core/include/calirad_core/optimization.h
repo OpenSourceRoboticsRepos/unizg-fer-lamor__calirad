@@ -18,7 +18,6 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-
 #ifndef CALRAD_OPTIMIZATION_H
 #define CALRAD_OPTIMIZATION_H
 
@@ -30,6 +29,11 @@
 
 namespace calirad {
 
+/** \brief Class that optimizes transform based on velocities and position.
+*
+TrackData contains basic information about a unique track determined by an ID
+and it is part of a higher class TrackFrame.
+*/
 class NonLinRotationOpt {
 public:
   NonLinRotationOpt();
@@ -42,54 +46,38 @@ public:
   Eigen::Vector3d getEulerAngles();
   Eigen::Vector3d getAngleAxis();
   void getQuaternion(double *q);
-  //    getRotationMatrix();
 
 private:
-  ceres::Problem _problem;
-  ceres::Solver::Options _options;
-  ceres::Solver::Summary _summary;
-  double _roll;
-  double _pitch;
-  double _yaw;
-  double _angle_axis[3];
+  ceres::Problem problem_;
+  ceres::Solver::Options options_;
+  ceres::Solver::Summary summary_;
+  double roll_;
+  double pitch_;
+  double yaw_;
+  double angle_axis_[3];
 
   struct VectorResidual {
     VectorResidual(Eigen::Vector3d vector_sensor1,
                    Eigen::Vector3d vector_sensor2)
-        : _vector_sensor1(vector_sensor1), _vector_sensor2(vector_sensor2) {}
+        : vector_sensor1_(vector_sensor1), vector_sensor2_(vector_sensor2) {}
 
     template <typename T>
     bool operator()(const T *const angle_axis, T *residual) const {
       T R[9];
-      // T euler_angles[3];
-      // T angle_axis[3];
       T s1_vector_sensor2[3];
       T s2_vector_sensor2[3];
       T s1_vector_sensor1[3];
 
-      s1_vector_sensor1[0] = T(_vector_sensor1[0]);
-      s1_vector_sensor1[1] = T(_vector_sensor1[1]);
-      s1_vector_sensor1[2] = T(_vector_sensor1[2]);
+      s1_vector_sensor1[0] = T(vector_sensor1_[0]);
+      s1_vector_sensor1[1] = T(vector_sensor1_[1]);
+      s1_vector_sensor1[2] = T(vector_sensor1_[2]);
 
-      s2_vector_sensor2[0] = T(_vector_sensor2[0]);
-      s2_vector_sensor2[1] = T(_vector_sensor2[1]);
-      s2_vector_sensor2[2] = T(_vector_sensor2[2]);
+      s2_vector_sensor2[0] = T(vector_sensor2_[0]);
+      s2_vector_sensor2[1] = T(vector_sensor2_[1]);
+      s2_vector_sensor2[2] = T(vector_sensor2_[2]);
 
       ceres::AngleAxisRotatePoint(angle_axis, s2_vector_sensor2,
                                   s1_vector_sensor2);
-
-      // std::cout << "----------------\n";
-      // std::cout << "angle_axis: " << angle_axis[0] << "," << angle_axis[1]
-      //           << "," << angle_axis[2] << std::endl;
-      // std::cout << "s1_vector_sensor1: " << s1_vector_sensor1[0] << ","
-      //           << s1_vector_sensor1[1] << "," << s1_vector_sensor1[2]
-      //           << std::endl;
-      // std::cout << "s2_vector_sensor2: " << s2_vector_sensor2[0] << ","
-      //           << s2_vector_sensor2[1] << "," << s2_vector_sensor2[2]
-      //           << std::endl;
-      // std::cout << "s1_vector_sensor2: " << s1_vector_sensor2[0] << ","
-      //           << s1_vector_sensor2[1] << "," << s1_vector_sensor2[2]
-      //           << std::endl;
 
       residual[0] = s1_vector_sensor2[0] - s1_vector_sensor1[0];
       residual[1] = s1_vector_sensor2[1] - s1_vector_sensor1[1];
@@ -99,8 +87,8 @@ private:
 
   private:
     // Observations for a sample.
-    const Eigen::Vector3d _vector_sensor1;
-    const Eigen::Vector3d _vector_sensor2;
+    const Eigen::Vector3d vector_sensor1_;
+    const Eigen::Vector3d vector_sensor2_;
   };
 };
 }

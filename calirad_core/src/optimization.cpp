@@ -22,15 +22,15 @@
 
 using namespace calirad;
 
-#define  CALIRAD_DEG_TO_RAD 0.0174532925
+#define CALIRAD_DEG_TO_RAD 0.0174532925
 
 NonLinRotationOpt::NonLinRotationOpt() {
-  _roll = 0.0;
-  _pitch = 0.0;
-  _yaw = 0.0;
-  _angle_axis[0] = 0.0;
-  _angle_axis[1] = 0.0;
-  _angle_axis[2] = 0.1;
+  roll_ = 0.0;
+  pitch_ = 0.0;
+  yaw_ = 0.0;
+  angle_axis_[0] = 0.0;
+  angle_axis_[1] = 0.0;
+  angle_axis_[2] = 0.1;
 }
 
 void NonLinRotationOpt::addCorrespondence(Eigen::Vector3d vector_sensor1,
@@ -39,33 +39,32 @@ void NonLinRotationOpt::addCorrespondence(Eigen::Vector3d vector_sensor1,
       new ceres::AutoDiffCostFunction<VectorResidual, 3, 3>(
           new VectorResidual(vector_sensor1, vector_sensor2));
 
-  _problem.AddResidualBlock(cost_function, NULL, _angle_axis);
+  problem_.AddResidualBlock(cost_function, NULL, angle_axis_);
 }
 
 void NonLinRotationOpt::solve() {
-  _options.minimizer_progress_to_stdout = true;
-  ceres::Solve(_options, &_problem, &_summary);
+  options_.minimizer_progress_to_stdout = true;
+  ceres::Solve(options_, &problem_, &summary_);
 }
 
-Eigen::Vector3d NonLinRotationOpt::getEulerAngles() { //deprecated
+Eigen::Vector3d NonLinRotationOpt::getEulerAngles() { // deprecated
   Eigen::Vector3d euler_angles;
-  euler_angles[0] = _roll * CALIRAD_DEG_TO_RAD;
-  euler_angles[1] = _pitch * CALIRAD_DEG_TO_RAD;
-  euler_angles[2] = _yaw * CALIRAD_DEG_TO_RAD;
-  std::cout << "Roll:" << _roll << " , Pitch: " << _pitch << " , Yaw: " << _yaw
+  euler_angles[0] = roll_ * CALIRAD_DEG_TO_RAD;
+  euler_angles[1] = pitch_ * CALIRAD_DEG_TO_RAD;
+  euler_angles[2] = yaw_ * CALIRAD_DEG_TO_RAD;
+  std::cout << "Roll:" << roll_ << " , Pitch: " << pitch_ << " , Yaw: " << yaw_
             << std::endl;
-            return euler_angles;
+  return euler_angles;
 }
 
-Eigen::Vector3d NonLinRotationOpt::getAngleAxis(){
+Eigen::Vector3d NonLinRotationOpt::getAngleAxis() {
   Eigen::Vector3d angle_axis;
-  angle_axis[0] = _angle_axis[0];
-  angle_axis[1] = _angle_axis[1];
-  angle_axis[2] = _angle_axis[2];
+  angle_axis[0] = angle_axis_[0];
+  angle_axis[1] = angle_axis_[1];
+  angle_axis[2] = angle_axis_[2];
   return angle_axis;
 }
 
-void NonLinRotationOpt::getQuaternion(double *q){
-  ceres::AngleAxisToQuaternion(_angle_axis,q);
+void NonLinRotationOpt::getQuaternion(double *q) {
+  ceres::AngleAxisToQuaternion(angle_axis_, q);
 };
-

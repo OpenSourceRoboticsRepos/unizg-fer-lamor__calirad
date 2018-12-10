@@ -217,3 +217,11 @@ target_link_libraries(track3_to_markers_node
   ${catkin_LIBRARIES}
   track_visualization
 )
+
+add_executable(pose_array_to_track3_node
+  src/pose_array_to_track3_node.cpp
+)
+add_dependencies(pose_array_to_track3_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+target_link_libraries(pose_array_to_track3_node
+  ${catkin_LIBRARIES}
+)

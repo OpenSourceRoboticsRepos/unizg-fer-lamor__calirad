@@ -218,6 +218,11 @@ Segment::Segment(const TrackData &track_data, const int frame_index,
   id_ = track_data.getId();
   is_active_ = true;
 }
+  // double Segment::getMeasurementTime(const int index) {
+  //   double measurement_time = gp_regression_.getMeasurementTime(index);
+  //   return measurement_time;
+  // };
+
 
 void Segment::linkTrackData(const TrackData &track_data, const int frame_index,
                             const int track_index, double frame_time) {
@@ -237,6 +242,9 @@ void Segment::linkTrackData(const std::shared_ptr<TrackData> track_data_ptr,
 
 double Segment::getStartTime() const { return start_time_; }
 double Segment::getEndTime() const { return end_time_; }
+double Segment::getMeasurementTime(const int index){
+  return gp_regression_.getMeasurementTime(index);
+}
 
 std::pair<int, int> Segment::getFrameTrackIndex(int frame_track_index) const {
   try {
@@ -254,12 +262,15 @@ int Segment::getSegmentLength() const { return frame_track_index_.size(); }
 int Segment::getId() const { return id_; };
 
 void Segment::GPRegression() {
-  Eigen::Matrix<double, 3, 1> measurement;
+  Eigen::MatrixXd measurement;
   double frame_time = 0;
-  for (size_t i = 0; i < getSegmentLength(); i++) {
+  int segment_length = getSegmentLength();
+  gp_regression_.setN(segment_length);
+
+  for (size_t i = 0; i < segment_length; i++) {
     measurement = track_data_ptr_[i]->getPos();
     frame_time = track_data_ptr_[i]->getTime();
-    gp_regression_.addMeasurement(&measurement, frame_time);
+    gp_regression_.addMeasurement(measurement, frame_time);
   }
   gp_regression_.constructAinv();
   gp_regression_.constructC();

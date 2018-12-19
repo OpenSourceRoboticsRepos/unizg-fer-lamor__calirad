@@ -21,6 +21,7 @@
 #ifndef CALRAD_MATCHING_H
 #define CALRAD_MATCHING_H
 
+#include <Eigen/Dense>
 #include <calirad_core/track_log.h>
 #include <unordered_map>
 #include <utility>
@@ -29,18 +30,19 @@
 namespace calirad {
 #define CALIRAD_MATCH_TIME_DIFF_THRESHOLD 0.05
 
-/** \brief Class that handles tasks: data collection, calibration.
+/** \brief Class that holds information on matched correspondences between
+sensors.
 *
-Scheduler is a class which implements subscribers to sensors that log the data
-using the TrackLog class.
-Additionally, it uses ros::Timer to periodically perform calibration on
-available data.
-Finally, it exports the resut of calibration through tf2::Transform.
+MatchElement class contains indices to matched trackData between sensor
+TrackLogs.
 */
 class MatchElement {
 public:
   MatchElement(std::pair<int, int> index_sensor1,
                std::pair<int, int> index_sensor2, std::pair<int, int> segments);
+  // MatchElement(std::pair<int, int> index_sensor1,
+  //              std::pair<int, int> index_sensor2, std::pair<int, int>
+  //              segments);
   std::pair<int, int> getIndexSensor1();
   std::pair<int, int> getIndexSensor2();
   std::pair<int, int> getIndexSegments();
@@ -49,6 +51,28 @@ private:
   std::pair<int, int> index_sensor1_;
   std::pair<int, int> index_sensor2_;
   std::pair<int, int> segments_;
+};
+
+/** \brief Class that holds information on interpolated correspondences between
+sensors.
+*
+MatchElement class contains indices to matched trackData between sensor
+TrackLogs.
+*/
+class InterpolatedElement {
+public:
+  InterpolatedElement(const Eigen::MatrixXd &state_sensor1,
+                      const Eigen::MatrixXd &state_sensor2);
+  void getStates(Eigen::MatrixXd *state_sensor1,
+                 Eigen::MatrixXd *state_sensor2);
+  void getPositions(Eigen::Vector3d *position_sensor1,
+                 Eigen::Vector3d *position_sensor2);
+  // double getVelocityNormResidual();
+  // Eigen::MatrixXd getVelocityResidual();
+
+private:
+  Eigen::MatrixXd state_sensor1_;
+  Eigen::MatrixXd state_sensor2_;
 };
 
 /** \brief Class that matches Segments.
@@ -62,13 +86,18 @@ public:
   void clearMatches();
   /**
   Method simpleMatching() creates matching by assuming zero time-delay and
-  connects sensor reading to first closest correspondence.
+  connects sensor reading to first closest correspondence. Consistent track id-s
+  are assumed to be already matched.
   */
   void simpleMatching(TrackLog &log_sensor1, TrackLog &log_sensor2);
   void simpleGPMatching(TrackLog &log_sensor1, TrackLog &log_sensor2);
   std::vector<MatchElement> matches_;
+  std::vector<InterpolatedElement> interpolated_matches_;
 
 private:
+  double time_delay_;
+  double time_delay_lower_bound_;
+  double time_delay_upper_bound_;
 };
 
 } // namespace calirad

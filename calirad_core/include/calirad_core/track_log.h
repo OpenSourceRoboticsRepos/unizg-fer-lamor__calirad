@@ -24,6 +24,7 @@
 #include "track_msgs/Track3Array.h"
 #include <Eigen/Dense>
 #include <esgpr/core/gp_regression.h>
+#include <esgpr/model/constant_acceleration3.h>
 #include <memory>
 #include <ros/ros.h>
 #include <unordered_map>
@@ -103,10 +104,12 @@ public:
                      double frame_time);
   double getStartTime() const;
   double getEndTime() const;
+  double getMeasurementTime(const int index);
   std::pair<int, int> getFrameTrackIndex(int frame_track_index) const;
   int getSegmentLength() const;
   int getId() const;
   void GPRegression();
+  esgpr::GPReg<esgpr::ConstAcc3> gp_regression_;
 
 private:
   double start_time_;
@@ -116,7 +119,6 @@ private:
   int length_;
   int id_;
   bool is_active_;
-  GPReg<ConstAcc3, 100, 9, 3> gp_regression_;
 };
 
 /** \brief Class that logs track data and handles it through Segments.

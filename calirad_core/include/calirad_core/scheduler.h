@@ -54,6 +54,7 @@ public:
 private:
   void timerCallback(const ros::TimerEvent &event);
   void matchesToNonLinRotationOpt();
+  void matchesToPositionRotTransOpt();
   ros::Timer timer_;
   ros::NodeHandle nh_;
   TrackLog log_sensor1_;

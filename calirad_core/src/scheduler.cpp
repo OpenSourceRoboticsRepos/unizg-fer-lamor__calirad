@@ -42,11 +42,18 @@ void Scheduler::timerCallback(const ros::TimerEvent &event) {
   matched_segments_.clearMatches();
   matched_segments_.simpleGPMatching(log_sensor1_, log_sensor2_);
 
-  int number_of_matches = matched_segments_.matches_.size();
+  // int number_of_matches = matched_segments_.matches_.size();
+  // std::cout << "Number of matches: " << matched_segments_.matches_.size()
+  //           << std::endl;
+  // if (number_of_matches) {
+  //   matchesToNonLinRotationOpt();
+  // }
+  int number_of_interpolated_matches =
+      matched_segments_.interpolated_matches_.size();
   std::cout << "Number of matches: " << matched_segments_.matches_.size()
             << std::endl;
-  if (number_of_matches) {
-    matchesToNonLinRotationOpt();
+  if (number_of_interpolated_matches) {
+    matchesToPositionRotTransOpt();
   }
 
   broadcastEstimatedTransform();
@@ -85,6 +92,42 @@ void Scheduler::matchesToNonLinRotationOpt() {
   std::cout << angle_axis[0] << "," << angle_axis[1] << "," << angle_axis[2]
             << " , " << angle << " , " << tf2_axis[0] << "," << tf2_axis[1]
             << "," << tf2_axis[2] << std::endl;
+
+  tf2::Quaternion tf2_quaternion(tf2_axis, angle);
+
+  s1_to_s2_transform_.setRotation(tf2_quaternion);
+}
+
+void Scheduler::matchesToPositionRotTransOpt() {
+
+  PositionRotTransOpt optimization;
+
+  for (size_t i = 0; i < matched_segments_.interpolated_matches_.size(); i++) {
+    Eigen::Vector3d position_sensor1, position_sensor2;
+    matched_segments_.interpolated_matches_[i].getPositions(&position_sensor1,
+                                                            &position_sensor2);
+
+    optimization.addCorrespondence(position_sensor1, position_sensor2);
+  }
+
+  optimization.solve();
+  Eigen::Vector3d angle_axis, translation;
+  optimization.getTranslation(&translation); 
+  optimization.getAngleAxis(&angle_axis);
+
+  double angle = angle_axis.norm();
+  Eigen::Vector3d axis;
+  if (angle != 0.0) {
+    axis = angle_axis.normalized();
+  } else {
+    axis << 0, 0, 1;
+  }
+
+  tf2::Vector3 tf2_axis(axis[0], axis[1], axis[2]);
+
+  // std::cout << angle_axis[0] << "," << angle_axis[1] << "," << angle_axis[2]
+  //           << " , " << angle << " , " << tf2_axis[0] << "," << tf2_axis[1]
+  //           << "," << tf2_axis[2] << std::endl;
 
   tf2::Quaternion tf2_quaternion(tf2_axis, angle);
 

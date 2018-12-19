@@ -68,3 +68,61 @@ Eigen::Vector3d NonLinRotationOpt::getAngleAxis() {
 void NonLinRotationOpt::getQuaternion(double *q) {
   ceres::AngleAxisToQuaternion(angle_axis_, q);
 };
+
+PositionRotTransOpt::PositionRotTransOpt() {
+  roll_ = 0.0;
+  pitch_ = 0.0;
+  yaw_ = 0.0;
+  angle_axis_[0] = 0.0;
+  angle_axis_[1] = 0.0;
+  angle_axis_[2] = 0.1;
+  translation_[0] = 0.0;
+  translation_[1] = 0.0;
+  translation_[2] = 0.0;
+}
+
+void PositionRotTransOpt::addCorrespondence(Eigen::Vector3d point_sensor1,
+                                            Eigen::Vector3d point_sensor2) {
+  ceres::CostFunction *cost_function =
+      new ceres::AutoDiffCostFunction<PointResidual, 3, 3, 3>(
+          new PointResidual(point_sensor1, point_sensor2));
+
+  problem_.AddResidualBlock(cost_function, NULL, angle_axis_);
+}
+
+void PositionRotTransOpt::solve() {
+  options_.minimizer_progress_to_stdout = true;
+  ceres::Solve(options_, &problem_, &summary_);
+}
+
+Eigen::Vector3d PositionRotTransOpt::getEulerAngles() { // deprecated
+  Eigen::Vector3d euler_angles;
+  euler_angles[0] = roll_ * CALIRAD_DEG_TO_RAD;
+  euler_angles[1] = pitch_ * CALIRAD_DEG_TO_RAD;
+  euler_angles[2] = yaw_ * CALIRAD_DEG_TO_RAD;
+  std::cout << "Roll:" << roll_ << " , Pitch: " << pitch_ << " , Yaw: " << yaw_
+            << std::endl;
+  return euler_angles;
+}
+
+// Eigen::Vector3d PositionRotTransOpt::getAngleAxis() {
+//   Eigen::Vector3d angle_axis;
+//   angle_axis[0] = angle_axis_[0];
+//   angle_axis[1] = angle_axis_[1];
+//   angle_axis[2] = angle_axis_[2];
+//   return angle_axis;
+// }
+void PositionRotTransOpt::getAngleAxis(Eigen::Vector3d *angle_axis) {
+  (*angle_axis)(0, 0) = angle_axis_[0];
+  (*angle_axis)(1, 0) = angle_axis_[1];
+  (*angle_axis)(2, 0) = angle_axis_[2];
+}
+void PositionRotTransOpt::getTranslation(Eigen::Vector3d *translation) {
+  (*translation)(0, 0) = translation_[0];
+  (*translation)(1, 0) = translation_[1];
+  (*translation)(2, 0) = translation_[2];
+}
+
+void PositionRotTransOpt::getQuaternion(double *q) {
+  ceres::AngleAxisToQuaternion(angle_axis_, q);
+};

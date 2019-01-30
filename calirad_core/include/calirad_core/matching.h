@@ -66,13 +66,24 @@ public:
   void getStates(Eigen::MatrixXd *state_sensor1,
                  Eigen::MatrixXd *state_sensor2);
   void getPositions(Eigen::Vector3d *position_sensor1,
-                 Eigen::Vector3d *position_sensor2);
+                    Eigen::Vector3d *position_sensor2);
   // double getVelocityNormResidual();
   // Eigen::MatrixXd getVelocityResidual();
 
 private:
   Eigen::MatrixXd state_sensor1_;
   Eigen::MatrixXd state_sensor2_;
+};
+
+class PairedSegments {
+public:
+  PairedSegments();
+  PairedSegments(const int segment_index_sensor1,
+                 const int segment_index_sensor2);
+  int segment_index_sensor1_;
+  int segment_index_sensor2_;
+
+private:
 };
 
 /** \brief Class that matches Segments.
@@ -83,6 +94,8 @@ possible algorithms: simpleMatching(), simpleGPMatching(),...
 class MatchedSegments {
 public:
   MatchedSegments();
+  MatchedSegments(std::shared_ptr<TrackLog> log_sensor1,
+                  std::shared_ptr<TrackLog> log_sensor2);
   void clearMatches();
   /**
   Method simpleMatching() creates matching by assuming zero time-delay and
@@ -90,15 +103,20 @@ public:
   are assumed to be already matched.
   */
   void simpleMatching(TrackLog &log_sensor1, TrackLog &log_sensor2);
-  void simpleGPMatching(TrackLog &log_sensor1, TrackLog &log_sensor2);
+  void simpleGPMatching();
+  void interpolateMatchesGP();
   std::vector<MatchElement> matches_;
   std::vector<InterpolatedElement> interpolated_matches_;
+  std::vector<PairedSegments> paired_segments_;
 
 private:
   double time_delay_;
   double time_delay_lower_bound_;
   double time_delay_upper_bound_;
+  std::shared_ptr<TrackLog> log_sensor1_, log_sensor2_;
 };
+
+
 
 } // namespace calirad
 

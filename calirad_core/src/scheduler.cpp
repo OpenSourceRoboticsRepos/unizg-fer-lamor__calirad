@@ -25,7 +25,7 @@ using namespace calirad;
 Scheduler::Scheduler(ros::NodeHandle nh, std::string subscribed_topic_sensor1,
                      std::string subscribed_topic_sensor2)
     : log_sensor1_(subscribed_topic_sensor1),
-      log_sensor2_(subscribed_topic_sensor2) {
+      log_sensor2_(subscribed_topic_sensor2), {
   s1_to_s2_transform_.setIdentity();
   nh_ = nh;
 };
@@ -40,7 +40,7 @@ void Scheduler::timerCallback(const ros::TimerEvent &event) {
       log_sensor1_.getFramePtr(last_frame_index);
 
   matched_segments_.clearMatches();
-  matched_segments_.simpleGPMatching(log_sensor1_, log_sensor2_);
+  matched_segments_.simpleGPMatching();
 
   // int number_of_matches = matched_segments_.matches_.size();
   // std::cout << "Number of matches: " << matched_segments_.matches_.size()

@@ -105,13 +105,6 @@ Eigen::Vector3d PositionRotTransOpt::getEulerAngles() { // deprecated
   return euler_angles;
 }
 
-// Eigen::Vector3d PositionRotTransOpt::getAngleAxis() {
-//   Eigen::Vector3d angle_axis;
-//   angle_axis[0] = angle_axis_[0];
-//   angle_axis[1] = angle_axis_[1];
-//   angle_axis[2] = angle_axis_[2];
-//   return angle_axis;
-// }
 void PositionRotTransOpt::getAngleAxis(Eigen::Vector3d *angle_axis) {
   (*angle_axis)(0, 0) = angle_axis_[0];
   (*angle_axis)(1, 0) = angle_axis_[1];
@@ -126,3 +119,37 @@ void PositionRotTransOpt::getTranslation(Eigen::Vector3d *translation) {
 void PositionRotTransOpt::getQuaternion(double *q) {
   ceres::AngleAxisToQuaternion(angle_axis_, q);
 };
+
+///////// TimeDelayOpt member functions
+TimeDelayOpt::TimeDelayOpt() {
+  time_delay_ = 0.0;
+  lower_bound_ = 1.0;
+  upper_bound_ = 1.0;
+}
+
+void TimeDelayOpt::setInitialTimeDelay(const double &initial_time_delay) {
+  time_delay_ = initial_time_delay;
+}
+
+void TimeDelayOpt::setBounds(const double &lower_bound, const double &upper_bound) {
+  lower_bound_ = lower_bound;
+  upper_bound_ = upper_bound;
+}
+
+void TimeDelayOpt::addCorrespondence(Eigen::Vector3d point_sensor1,
+                                     Eigen::Vector3d point_sensor2) {
+  ceres::CostFunction *cost_function =
+      new ceres::AutoDiffCostFunction<PointResidual, 3, 3, 3>(
+          new PointResidual(point_sensor1, point_sensor2));
+
+  // problem_.AddResidualBlock(cost_function, NULL, angle_axis_);
+}
+
+void TimeDelayOpt::solve() {
+  options_.minimizer_progress_to_stdout = true;
+  ceres::Solve(options_, &problem_, &summary_);
+}
+
+void TimeDelayOpt::getTimeDelay(double *time_delay) {
+  *time_delay = time_delay_;
+}

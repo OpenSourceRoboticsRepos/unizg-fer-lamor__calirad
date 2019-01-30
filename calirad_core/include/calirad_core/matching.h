@@ -83,6 +83,13 @@ public:
   int segment_index_sensor1_;
   int segment_index_sensor2_;
 
+  int start_index_sensor1_;
+  double start_time_sensor1_;
+  int start_index_sensor2_;
+  double start_time_sensor2_;
+  double common_start_time_;
+  double common_end_time_;
+
 private:
 };
 
@@ -107,7 +114,7 @@ public:
   void interpolateMatchesGP();
   std::vector<MatchElement> matches_;
   std::vector<InterpolatedElement> interpolated_matches_;
-  std::vector<PairedSegments> paired_segments_;
+  std::vector<PairedSegments> segment_pair_list_;
 
 private:
   double time_delay_;
@@ -115,8 +122,6 @@ private:
   double time_delay_upper_bound_;
   std::shared_ptr<TrackLog> log_sensor1_, log_sensor2_;
 };
-
-
 
 } // namespace calirad
 

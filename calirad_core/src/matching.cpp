@@ -269,7 +269,7 @@ void MatchedSegments::simpleGPMatching() {
       current_paired_segments.start_index_sensor2_ = seg_element_index_sensor2;
       current_paired_segments.start_time_sensor2_ = current_time_sensor2;
 
-      paired_segments_.push_back(current_paired_segments);
+      segment_pair_list_.push_back(current_paired_segments);
 
       //   Eigen::MatrixXd state_sensor1;
       //   Eigen::MatrixXd state_sensor2;
@@ -322,12 +322,12 @@ void MatchedSegments::simpleGPMatching() {
 
 void MatchedSegments::interpolateMatchesGP() {
 
-  int paired_segments_number = paired_segments_.size();
+  int paired_segments_number = segment_pair_list_.size();
 
   for (size_t i = 0; i < paired_segments_number; i++) {
 
-    segment_index_sensor1 = paired_segments_[i].segment_index_sensor1_;
-    segment_index_sensor2 = paired_segments_[i].segment_index_sensor2_;
+    auto segment_index_sensor1 = segment_pair_list_[i].segment_index_sensor1_;
+    auto segment_index_sensor2 = segment_pair_list_[i].segment_index_sensor2_;
     std::shared_ptr<Segment> seg_sensor1 =
         log_sensor1_->getSegmentPtr(segment_index_sensor1);
     std::shared_ptr<Segment> seg_sensor2 =
@@ -345,12 +345,12 @@ void MatchedSegments::interpolateMatchesGP() {
     double common_start_time_;
     double common_end_time_;
 
-    double common_start_time = paired_segmens_[i].common_start_time_;
-    double common_end_time = paired_segmens_[i].common_end_time_;
-    double current_time_sensor1 = paired_segmens_[i].start_time_sensor1_;
-    double current_time_sensor2 = paired_segmens_[i].start_time_sensor2_;
-    int seg_element_index_sensor1 = paired_segmens_[i].start_index_sensor1_;
-    int seg_element_index_sensor2 = paired_segmens_[i].start_index_sensor2_;
+    double common_start_time = segment_pair_list_[i].common_start_time_;
+    double common_end_time = segment_pair_list_[i].common_end_time_;
+    double current_time_sensor1 = segment_pair_list_[i].start_time_sensor1_;
+    double current_time_sensor2 = segment_pair_list_[i].start_time_sensor2_;
+    int seg_element_index_sensor1 = segment_pair_list_[i].start_index_sensor1_;
+    int seg_element_index_sensor2 = segment_pair_list_[i].start_index_sensor2_;
 
     double next_time_sensor2;
     try {
@@ -405,7 +405,7 @@ void MatchedSegments::interpolateMatchesGP() {
     }
   }
 }
-}
+
 
 PairedSegments::PairedSegments(){};
 PairedSegments::PairedSegments(const int segment_index_sensor1,

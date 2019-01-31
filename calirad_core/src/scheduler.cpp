@@ -25,7 +25,7 @@ using namespace calirad;
 Scheduler::Scheduler(ros::NodeHandle nh, std::string subscribed_topic_sensor1,
                      std::string subscribed_topic_sensor2)
     : log_sensor1_(subscribed_topic_sensor1),
-      log_sensor2_(subscribed_topic_sensor2), {
+      log_sensor2_(subscribed_topic_sensor2) {
   s1_to_s2_transform_.setIdentity();
   nh_ = nh;
 };

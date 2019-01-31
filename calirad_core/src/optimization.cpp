@@ -121,7 +121,8 @@ void PositionRotTransOpt::getQuaternion(double *q) {
 };
 
 ///////// TimeDelayOpt member functions
-TimeDelayOpt::TimeDelayOpt() {
+TimeDelayOpt::TimeDelayOpt(std::shared_ptr<MatchedSegments> matched_segments)
+    : matched_segments_(matched_segments) {
   time_delay_ = 0.0;
   lower_bound_ = 1.0;
   upper_bound_ = 1.0;
@@ -131,18 +132,25 @@ void TimeDelayOpt::setInitialTimeDelay(const double &initial_time_delay) {
   time_delay_ = initial_time_delay;
 }
 
-void TimeDelayOpt::setBounds(const double &lower_bound, const double &upper_bound) {
+void TimeDelayOpt::setBounds(const double &lower_bound,
+                             const double &upper_bound) {
   lower_bound_ = lower_bound;
   upper_bound_ = upper_bound;
 }
 
-void TimeDelayOpt::addCorrespondence(Eigen::Vector3d point_sensor1,
-                                     Eigen::Vector3d point_sensor2) {
-  ceres::CostFunction *cost_function =
-      new ceres::AutoDiffCostFunction<PointResidual, 3, 3, 3>(
-          new PointResidual(point_sensor1, point_sensor2));
+void TimeDelayOpt::addCorrespondence() {
+  // ceres::CostFunction *cost_function =
+  //     new ceres::AutoDiffCostFunction<PointResidual, 3, 3, 3>(
+  //         new PointResidual(point_sensor1, point_sensor2));
 
-  // problem_.AddResidualBlock(cost_function, NULL, angle_axis_);
+  auto number_of_correspondences =
+      matched_segments_->interpolated_matches_.size();
+  ceres::CostFunction *cost_function =
+      new ceres::NumericDiffCostFunction<VelocityDelayResidual, ceres::CENTRAL, ceres::DYNAMIC, 1>(
+          new VelocityDelayResidual(
+              std::make_shared<MatchedSegments>(matched_segments_)),
+          ceres::TAKE_OWNERSHIP, number_of_correspondences);
+  problem_.AddResidualBlock(cost_function, NULL, time_delay_);
 }
 
 void TimeDelayOpt::solve() {

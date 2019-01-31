@@ -112,6 +112,8 @@ public:
   void simpleMatching(TrackLog &log_sensor1, TrackLog &log_sensor2);
   void simpleGPMatching();
   void interpolateMatchesGP();
+  double getTimeDelay();
+  void setTimeDelay(const double &time_delay);
   std::vector<MatchElement> matches_;
   std::vector<InterpolatedElement> interpolated_matches_;
   std::vector<PairedSegments> segment_pair_list_;

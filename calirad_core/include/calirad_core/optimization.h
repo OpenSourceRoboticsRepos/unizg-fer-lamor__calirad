@@ -26,6 +26,7 @@
 #include <ceres/rotation.h>
 #include <memory>
 #include <string>
+#include <calirad_core/matching.h>
 
 namespace calirad {
 
@@ -160,11 +161,10 @@ private:
 /////// Find time delay by minimizing velocity norm error
 class TimeDelayOpt {
 public:
-  TimeDelayOpt();
+  TimeDelayOpt(std::shared_ptr<MatchedSegments> matched_segments);
   void setInitialTimeDelay(const double &initial_time_delay);
   void setBounds(const double &lower_bound, const double &upper_bound);
-  void addCorrespondence(Eigen::Vector3d vector_sensor1,
-                         Eigen::Vector3d vector_sensor2);
+  void addCorrespondence();
   void solve();
   void getTimeDelay(double *q);
 
@@ -175,36 +175,46 @@ private:
   double time_delay_;
   double lower_bound_;
   double upper_bound_;
+  std::shared_ptr<MatchedSegments> matched_segments_;
 
-  struct PointResidual {
-    PointResidual(Eigen::Vector3d point_sensor1, Eigen::Vector3d point_sensor2)
-        : point_sensor1_(point_sensor1), point_sensor2_(point_sensor2) {}
+  struct VelocityDelayResidual {
+    VelocityDelayResidual(std::shared_ptr<MatchedSegments> matched_segments)
+        : matched_segments_(matched_segments) {}
 
     template <typename T>
-    bool operator()(const T *const angle_axis, const T *const translation,
-                    T *residual) const {
+    bool operator()(const T *const time_delay, T *residual) const {
 
-      T s1_point_sensor2[3];
-      T s2_point_sensor2[3];
-      T s1_point_sensor1[3];
 
-      s1_point_sensor1[0] = T(point_sensor1_[0]);
-      s1_point_sensor1[1] = T(point_sensor1_[1]);
-      s1_point_sensor1[2] = T(point_sensor1_[2]);
+      if (time_delay != matched_segments_->getTimeDelay()){
+        matched_segments_->setTimeDelay(time_delay);
+        matched_segments_->interpolateMatchesGP();
+      }
 
-      s2_point_sensor2[0] = T(point_sensor2_[0]);
-      s2_point_sensor2[1] = T(point_sensor2_[1]);
-      s2_point_sensor2[2] = T(point_sensor2_[2]);
+      //TODO calculate rasidual, it's size is unknown
 
-      ceres::AngleAxisRotatePoint(angle_axis, s2_point_sensor2,
-                                  s1_point_sensor2);
+      // T s1_point_sensor2[3];
+      // T s2_point_sensor2[3];
+      // T s1_point_sensor1[3];
 
-      residual[0] =
-          (s1_point_sensor2[0] + translation[0]) - s1_point_sensor1[0];
-      residual[1] =
-          (s1_point_sensor2[1] + translation[1]) - s1_point_sensor1[1];
-      residual[2] =
-          (s1_point_sensor2[2] + translation[2]) - s1_point_sensor1[2];
+
+
+      // s1_point_sensor1[0] = T(point_sensor1_[0]);
+      // s1_point_sensor1[1] = T(point_sensor1_[1]);
+      // s1_point_sensor1[2] = T(point_sensor1_[2]);
+
+      // s2_point_sensor2[0] = T(point_sensor2_[0]);
+      // s2_point_sensor2[1] = T(point_sensor2_[1]);
+      // s2_point_sensor2[2] = T(point_sensor2_[2]);
+
+      // ceres::AngleAxisRotatePoint(angle_axis, s2_point_sensor2,
+      //                             s1_point_sensor2);
+
+      // residual[0] =
+      //     (s1_point_sensor2[0] + translation[0]) - s1_point_sensor1[0];
+      // residual[1] =
+      //     (s1_point_sensor2[1] + translation[1]) - s1_point_sensor1[1];
+      // residual[2] =
+      //     (s1_point_sensor2[2] + translation[2]) - s1_point_sensor1[2];
       return true;
     }
 
@@ -212,6 +222,7 @@ private:
     // Observations for a sample.
     const Eigen::Vector3d point_sensor1_;
     const Eigen::Vector3d point_sensor2_;
+    std::shared_ptr<MatchedSegments> matched_segments_;
   };
 };
 } // namespace calirad

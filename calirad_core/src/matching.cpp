@@ -406,6 +406,10 @@ void MatchedSegments::interpolateMatchesGP() {
   }
 }
 
+double MatchedSegments::getTimeDelay(){return time_delay_;};
+void MatchedSegments::setTimeDelay(const double &time_delay) {
+  time_delay_ = time_delay;
+};
 
 PairedSegments::PairedSegments(){};
 PairedSegments::PairedSegments(const int segment_index_sensor1,

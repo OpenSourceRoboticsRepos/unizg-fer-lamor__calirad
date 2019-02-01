@@ -50,6 +50,11 @@ void InterpolatedElement::getPositions(Eigen::Vector3d *position_sensor1,
   *position_sensor1 = state_sensor1_.block<3, 1>(0, 0);
   *position_sensor2 = state_sensor2_.block<3, 1>(0, 0);
 };
+double InterpolatedElement::getVelocityNormResidual() {
+  double residual =
+      state_sensor1_.block<3, 1>(3, 0).norm() - state_sensor2_.block<3, 1>(3, 0).norm();
+  return residual;
+}
 
 // MatchedSegments member functions
 MatchedSegments::MatchedSegments() { time_delay_ = 0.0; };
@@ -406,7 +411,7 @@ void MatchedSegments::interpolateMatchesGP() {
   }
 }
 
-double MatchedSegments::getTimeDelay(){return time_delay_;};
+double MatchedSegments::getTimeDelay() { return time_delay_; };
 void MatchedSegments::setTimeDelay(const double &time_delay) {
   time_delay_ = time_delay;
 };

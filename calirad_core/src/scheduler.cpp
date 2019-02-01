@@ -28,6 +28,9 @@ Scheduler::Scheduler(ros::NodeHandle nh, std::string subscribed_topic_sensor1,
       log_sensor2_(subscribed_topic_sensor2) {
   s1_to_s2_transform_.setIdentity();
   nh_ = nh;
+  time_delay_lower_bound_ = -1.0;
+  time_delay_lower_bound_ =  1.0;
+  time_delay_ = 0.0;
 };
 
 void Scheduler::setTimerDuration(ros::Duration duration) {
@@ -39,20 +42,26 @@ void Scheduler::timerCallback(const ros::TimerEvent &event) {
   std::shared_ptr<TrackFrame> last_frame =
       log_sensor1_.getFramePtr(last_frame_index);
 
-  matched_segments_.clearMatches();
-  matched_segments_.simpleGPMatching();
+  matched_segments_->clearMatches();
+  matched_segments_->simpleGPMatching();
 
-  // int number_of_matches = matched_segments_.matches_.size();
-  // std::cout << "Number of matches: " << matched_segments_.matches_.size()
+  // int number_of_matches = matched_segments_->matches_.size();
+  // std::cout << "Number of matches: " << matched_segments_->matches_.size()
   //           << std::endl;
   // if (number_of_matches) {
   //   matchesToNonLinRotationOpt();
   // }
   int number_of_interpolated_matches =
-      matched_segments_.interpolated_matches_.size();
-  std::cout << "Number of matches: " << matched_segments_.matches_.size()
+      matched_segments_->interpolated_matches_.size();
+  std::cout << "Number of matches: " << matched_segments_->matches_.size()
             << std::endl;
   if (number_of_interpolated_matches) {
+    TimeDelayOpt time_delay_optimization(matched_segments_);
+    time_delay_optimization.setBounds(time_delay_lower_bound_,time_delay_upper_bound_);
+    time_delay_optimization.setInitialTimeDelay(time_delay_);
+    time_delay_optimization.solve();
+    time_delay_ = time_delay_optimization.getTimeDelay();
+    std::cout << "Estimated time delay: " << time_delay_ << std::endl;
     matchesToPositionRotTransOpt();
   }
 
@@ -63,11 +72,11 @@ void Scheduler::matchesToNonLinRotationOpt() {
 
   NonLinRotationOpt non_lin_rotation_opt;
 
-  for (size_t i = 0; i < matched_segments_.matches_.size(); i++) {
+  for (size_t i = 0; i < matched_segments_->matches_.size(); i++) {
     std::pair<int, int> index_sensor1 =
-        matched_segments_.matches_[i].getIndexSensor1();
+        matched_segments_->matches_[i].getIndexSensor1();
     std::pair<int, int> index_sensor2 =
-        matched_segments_.matches_[i].getIndexSensor2();
+        matched_segments_->matches_[i].getIndexSensor2();
 
     Eigen::Vector3d vel_sensor1 =
         (log_sensor1_.getTrackPtr(index_sensor1))->getVel();
@@ -102,9 +111,9 @@ void Scheduler::matchesToPositionRotTransOpt() {
 
   PositionRotTransOpt optimization;
 
-  for (size_t i = 0; i < matched_segments_.interpolated_matches_.size(); i++) {
+  for (size_t i = 0; i < matched_segments_->interpolated_matches_.size(); i++) {
     Eigen::Vector3d position_sensor1, position_sensor2;
-    matched_segments_.interpolated_matches_[i].getPositions(&position_sensor1,
+    matched_segments_->interpolated_matches_[i].getPositions(&position_sensor1,
                                                             &position_sensor2);
 
     optimization.addCorrespondence(position_sensor1, position_sensor2);

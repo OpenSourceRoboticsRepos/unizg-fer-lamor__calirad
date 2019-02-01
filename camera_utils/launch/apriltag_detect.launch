@@ -1,0 +1,46 @@
+<launch>
+
+  <!-- Left camera -->
+  <node pkg="apriltags_ros" type="apriltag_detector_node" name="apriltag_detector_left" output="screen" ns="stereo/left">
+    <remap from="image_rect" to="image_rect" />
+    <remap from="camera_info" to="camera_info" />
+    <param name="tag_family" type="str" value="36h11" />
+    <param name="projected_optics" type="bool" value="true" />
+    <rosparam param="tag_descriptions">[
+      {id: 79, size: 0.1435, frame_id: stereo/left}]
+    </rosparam>
+  </node> 
+
+  <node pkg="camera_utils" type="pub_camera_info.py" name="pub_camera_info_left" output="screen">
+    <param name="calib" value="$(find camera_utils)/config/stereo_left_v2.yaml" />
+    <remap from="image_raw" to="/stereo/left/image_raw" />
+    <remap from="camera_info" to="/stereo/left/camera_info" />
+  </node>
+  <node pkg="image_proc" type="image_proc" name="image_proc_left" output="screen" ns="stereo/left">
+    <remap from="image_raw" to="image_raw" />
+    <remap from="camera_info" to="camera_info" />
+  </node>
+
+  <!-- Right camera -->
+
+    <node pkg="apriltags_ros" type="apriltag_detector_node" name="apriltag_detector_right" output="screen" ns="stereo/right">
+    <remap from="image_rect" to="image_rect" />
+    <remap from="camera_info" to="camera_info" />
+    <param name="tag_family" type="str" value="36h11" />
+    <param name="projected_optics" type="bool" value="true" />
+    <rosparam param="tag_descriptions">[
+      {id: 79, size: 0.1435, frame_id: stereo/right}]
+    </rosparam>
+  </node> 
+
+  <node pkg="camera_utils" type="pub_camera_info.py" name="pub_camera_info_right" output="screen">
+    <param name="calib" value="$(find camera_utils)/config/stereo_right_v2.yaml" />
+    <remap from="image_raw" to="/stereo/right/image_raw" />
+    <remap from="camera_info" to="/stereo/right/camera_info" />
+  </node>
+  <node pkg="image_proc" type="image_proc" name="image_proc_right" output="screen" ns="stereo/right">
+    <remap from="image_raw" to="image_raw" />
+    <remap from="camera_info" to="camera_info" />
+  </node>
+
+</launch>

@@ -22,11 +22,11 @@
 #define CALRAD_OPTIMIZATION_H
 
 #include <Eigen/Dense>
+#include <calirad_core/matching.h>
 #include <ceres/ceres.h>
 #include <ceres/rotation.h>
 #include <memory>
 #include <string>
-#include <calirad_core/matching.h>
 
 namespace calirad {
 
@@ -163,10 +163,10 @@ class TimeDelayOpt {
 public:
   TimeDelayOpt(std::shared_ptr<MatchedSegments> matched_segments);
   void setInitialTimeDelay(const double &initial_time_delay);
-  void setBounds(const double &lower_bound, const double &upper_bound);
+  void setBounds(double &lower_bound, double &upper_bound);
   void addCorrespondence();
   void solve();
-  void getTimeDelay(double *q);
+  double  getTimeDelay();
 
 private:
   ceres::Problem problem_;
@@ -184,19 +184,22 @@ private:
     template <typename T>
     bool operator()(const T *const time_delay, T *residual) const {
 
-
-      if (time_delay != matched_segments_->getTimeDelay()){
-        matched_segments_->setTimeDelay(time_delay);
+      if (*time_delay != matched_segments_->getTimeDelay()) {
+        matched_segments_->setTimeDelay(*time_delay);
         matched_segments_->interpolateMatchesGP();
       }
 
-      //TODO calculate rasidual, it's size is unknown
+      for (size_t i = 0;
+           i < matched_segments_->interpolated_matches_.size(); i++) {
+        residual[i] = matched_segments_->interpolated_matches_[i]
+                          .getVelocityNormResidual();
+      }
+      return true;
+      // TODO calculate rasidual, it's size is unknown
 
       // T s1_point_sensor2[3];
       // T s2_point_sensor2[3];
       // T s1_point_sensor1[3];
-
-
 
       // s1_point_sensor1[0] = T(point_sensor1_[0]);
       // s1_point_sensor1[1] = T(point_sensor1_[1]);

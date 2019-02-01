@@ -1,0 +1,20 @@
+<launch>
+
+  <!-- Left camera -->
+  <node pkg="track_msgs" type="pose_array_to_track3_node" name="pose_array_to_track3_left" output="screen" ns="stereo/left">
+    <remap from="pose_array" to="tag_detections_pose" />
+  </node> 
+
+  
+  <!-- Right camera -->
+  <node pkg="track_msgs" type="pose_array_to_track3_node" name="pose_array_to_track3_right" output="screen" ns="stereo/right">
+    <remap from="pose_array" to="tag_detections_pose" />
+  </node> 
+
+  <!-- Calibration node -->
+  <node pkg="calirad_core" type="track_calibration_node" name="track_calibration" output="screen">
+    <remap from="tracks_sensor1" to="stereo/left/track3_array" />
+    <remap from="tracks_sensor2" to="stereo/right/track3_array" />
+  </node> 
+
+</launch>

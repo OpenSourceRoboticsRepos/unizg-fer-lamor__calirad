@@ -132,8 +132,7 @@ void TimeDelayOpt::setInitialTimeDelay(const double &initial_time_delay) {
   time_delay_ = initial_time_delay;
 }
 
-void TimeDelayOpt::setBounds(const double &lower_bound,
-                             const double &upper_bound) {
+void TimeDelayOpt::setBounds(double &lower_bound, double &upper_bound) {
   lower_bound_ = lower_bound;
   upper_bound_ = upper_bound;
 }
@@ -145,12 +144,13 @@ void TimeDelayOpt::addCorrespondence() {
 
   auto number_of_correspondences =
       matched_segments_->interpolated_matches_.size();
+
   ceres::CostFunction *cost_function =
-      new ceres::NumericDiffCostFunction<VelocityDelayResidual, ceres::CENTRAL, ceres::DYNAMIC, 1>(
-          new VelocityDelayResidual(
-              std::make_shared<MatchedSegments>(matched_segments_)),
-          ceres::TAKE_OWNERSHIP, number_of_correspondences);
-  problem_.AddResidualBlock(cost_function, NULL, time_delay_);
+      new ceres::NumericDiffCostFunction<VelocityDelayResidual, ceres::CENTRAL,
+                                         ceres::DYNAMIC, 1>(
+          new VelocityDelayResidual(matched_segments_), ceres::TAKE_OWNERSHIP,
+          number_of_correspondences);
+  problem_.AddResidualBlock(cost_function, NULL, &time_delay_);
 }
 
 void TimeDelayOpt::solve() {
@@ -158,6 +158,6 @@ void TimeDelayOpt::solve() {
   ceres::Solve(options_, &problem_, &summary_);
 }
 
-void TimeDelayOpt::getTimeDelay(double *time_delay) {
-  *time_delay = time_delay_;
+double TimeDelayOpt::getTimeDelay() {
+  return time_delay_;
 }

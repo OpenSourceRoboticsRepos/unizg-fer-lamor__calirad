@@ -34,7 +34,7 @@
 #include <tf2_ros/transform_listener.h>
 
 namespace calirad {
-#define CALIRAD_OPTIMIZATION_RATE 1
+#define CALIRAD_OPTIMIZATION_RATE 1/65
 
 /** \brief Class that handles tasks: data collection, calibration.
 *
@@ -55,11 +55,14 @@ private:
   void timerCallback(const ros::TimerEvent &event);
   void matchesToNonLinRotationOpt();
   void matchesToPositionRotTransOpt();
+  double time_delay_;
+  double time_delay_lower_bound_;
+  double time_delay_upper_bound_;
   ros::Timer timer_;
   ros::NodeHandle nh_;
   TrackLog log_sensor1_;
   TrackLog log_sensor2_;
-  MatchedSegments matched_segments_;
+  std::shared_ptr<MatchedSegments> matched_segments_;
   tf2::Transform s1_to_s2_transform_;
   tf2_ros::Buffer tf_buffer_;
 };

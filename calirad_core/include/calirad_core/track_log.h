@@ -95,13 +95,12 @@ index and track index. Method getFrameTrackIndex() returns the same index pair
 */
 class Segment {
 public:
-  Segment(const TrackData &track_data, const int frame_index,
-          const int track_index, double frame_time);
-  void linkTrackData(const TrackData &track_data, const int frame_index,
-                     const int track_index, double frame_time);
-  void linkTrackData(const std::shared_ptr<TrackData> track_data,
-                     const int frame_index, const int track_index,
-                     double frame_time);
+  // Segment(const TrackData &track_data, const int frame_index,
+  //         const int track_index, double frame_time);
+  Segment(const std::shared_ptr<TrackData> track_data_ptr);
+  // void linkTrackData(const TrackData &track_data, const int frame_index,
+  //  const int track_index, double frame_time);
+  void linkTrackData(const std::shared_ptr<TrackData> track_data_ptr);
   double getStartTime() const;
   double getEndTime() const;
   double getMeasurementTime(const int index);

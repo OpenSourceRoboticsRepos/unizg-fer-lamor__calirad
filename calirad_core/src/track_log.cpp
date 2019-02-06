@@ -178,12 +178,10 @@ void TrackLog::updateSegments(TrackFrame &track_frame, int frame_index) {
       // active_segments_.at(track_id).linkTrackData(
       //     *current_track, frame_index, i,
       //     track_frame.getTime()); // probably redundant
-      active_segments_.at(track_id).linkTrackData(current_track, frame_index, i,
-                                                  track_frame.getTime());
+      active_segments_.at(track_id).linkTrackData(current_track);
     } catch (std::out_of_range &ex) {
       std::cout << "New segment initiated in updateSegments()." << std::endl;
-      Segment new_segment(*current_track, frame_index, i,
-                          track_frame.getTime());
+      Segment new_segment(current_track);
       active_segments_.insert({track_id, new_segment});
     }
   }
@@ -213,40 +211,39 @@ void TrackLog::manageSegments() {
 
 // Segment member functions.
 
-Segment::Segment(const TrackData &track_data, const int frame_index,
-                 const int track_index, double frame_time) {
-  start_time_ = end_time_ = frame_time;
+// Segment::Segment(const TrackData &track_data, const int frame_index,
+//                  const int track_index, double frame_time) {
+//   start_time_ = end_time_ = frame_time;
+//   length_ = 1;
+//   frame_track_index_.push_back(std::make_pair(frame_index, track_index));
+//   id_ = track_data.getId();
+//   is_active_ = true;
+// }  old
+Segment::Segment(const std::shared_ptr<TrackData> track_data_ptr) {
+  start_time_ = end_time_ = track_data_ptr->getTime();
   length_ = 1;
-  frame_track_index_.push_back(std::make_pair(frame_index, track_index));
-  id_ = track_data.getId();
+  id_ = track_data_ptr->getId();
   is_active_ = true;
-}
-Segment::Segment(const TrackData &track_data, const int frame_index,
-                 const int track_index, double frame_time) {
-  start_time_ = end_time_ = frame_time;
-  length_ = 1;
-  frame_track_index_.push_back(std::make_pair(frame_index, track_index));
-  id_ = track_data.getId();
-  is_active_ = true;
+  track_data_ptr_.push_back(track_data_ptr);
 }
 // double Segment::getMeasurementTime(const int index) {
 //   double measurement_time = gp_regression_.getMeasurementTime(index);
 //   return measurement_time;
 // };
 
-void Segment::linkTrackData(const TrackData &track_data, const int frame_index,
-                            const int track_index, double frame_time) {
-  end_time_ = frame_time;
-  length_++;
-  frame_track_index_.push_back(std::make_pair(frame_index, track_index));
-}
+// void Segment::linkTrackData(const TrackData &track_data, const int
+// frame_index,
+//                             const int track_index, double frame_time) {
+//   end_time_ = frame_time;
+//   length_++;
+//   frame_track_index_.push_back(std::make_pair(frame_index, track_index));
+// }  // old, to remove
 
-void Segment::linkTrackData(const std::shared_ptr<TrackData> track_data_ptr,
-                            const int frame_index, const int track_index,
-                            double frame_time) {
-  end_time_ = frame_time;
+void Segment::linkTrackData(const std::shared_ptr<TrackData> track_data_ptr) {
+  end_time_ = track_data_ptr->getTime();
   length_++;
-  frame_track_index_.push_back(std::make_pair(frame_index, track_index));
+  // frame_track_index_.push_back(std::make_pair(frame_index, track_index)); //
+  // old
   track_data_ptr_.push_back(track_data_ptr);
 }
 
@@ -268,7 +265,7 @@ std::pair<int, int> Segment::getFrameTrackIndex(int frame_track_index) const {
   }
 }
 
-int Segment::getSegmentLength() const { return frame_track_index_.size(); }
+int Segment::getSegmentLength() const { return track_data_ptr_.size(); }
 int Segment::getId() const { return id_; };
 
 void Segment::GPRegression() {

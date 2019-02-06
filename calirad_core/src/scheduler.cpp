@@ -23,14 +23,16 @@
 using namespace calirad;
 
 Scheduler::Scheduler(ros::NodeHandle nh, std::string subscribed_topic_sensor1,
-                     std::string subscribed_topic_sensor2)
-    : log_sensor1_(subscribed_topic_sensor1),
-      log_sensor2_(subscribed_topic_sensor2) {
+                     std::string subscribed_topic_sensor2) {
   s1_to_s2_transform_.setIdentity();
   nh_ = nh;
   time_delay_lower_bound_ = -1.0;
-  time_delay_lower_bound_ =  1.0;
+  time_delay_lower_bound_ = 1.0;
   time_delay_ = 0.0;
+  log_sensor1_ = std::make_shared<TrackLog>(subscribed_topic_sensor1);
+  log_sensor2_ = std::make_shared<TrackLog>(subscribed_topic_sensor2);
+  matched_segments_ =
+      std::make_shared<MatchedSegments>(log_sensor1_, log_sensor2_);
 };
 
 void Scheduler::setTimerDuration(ros::Duration duration) {
@@ -38,12 +40,9 @@ void Scheduler::setTimerDuration(ros::Duration duration) {
 }
 
 void Scheduler::timerCallback(const ros::TimerEvent &event) {
-  int last_frame_index = log_sensor1_.getFrameNumber() - 1;
-  std::shared_ptr<TrackFrame> last_frame =
-      log_sensor1_.getFramePtr(last_frame_index);
-
   matched_segments_->clearMatches();
   matched_segments_->simpleGPMatching();
+  matched_segments_->interpolateMatchesGP();
 
   // int number_of_matches = matched_segments_->matches_.size();
   // std::cout << "Number of matches: " << matched_segments_->matches_.size()
@@ -57,14 +56,14 @@ void Scheduler::timerCallback(const ros::TimerEvent &event) {
             << std::endl;
   if (number_of_interpolated_matches) {
     TimeDelayOpt time_delay_optimization(matched_segments_);
-    time_delay_optimization.setBounds(time_delay_lower_bound_,time_delay_upper_bound_);
+    time_delay_optimization.setBounds(time_delay_lower_bound_,
+                                      time_delay_upper_bound_);
     time_delay_optimization.setInitialTimeDelay(time_delay_);
     time_delay_optimization.solve();
     time_delay_ = time_delay_optimization.getTimeDelay();
     std::cout << "Estimated time delay: " << time_delay_ << std::endl;
     matchesToPositionRotTransOpt();
   }
-
   broadcastEstimatedTransform();
 };
 
@@ -79,9 +78,9 @@ void Scheduler::matchesToNonLinRotationOpt() {
         matched_segments_->matches_[i].getIndexSensor2();
 
     Eigen::Vector3d vel_sensor1 =
-        (log_sensor1_.getTrackPtr(index_sensor1))->getVel();
+        (log_sensor1_->getTrackPtr(index_sensor1))->getVel();
     Eigen::Vector3d vel_sensor2 =
-        (log_sensor2_.getTrackPtr(index_sensor2))->getVel();
+        (log_sensor2_->getTrackPtr(index_sensor2))->getVel();
 
     non_lin_rotation_opt.addCorrespondence(vel_sensor1, vel_sensor2);
   }
@@ -114,14 +113,14 @@ void Scheduler::matchesToPositionRotTransOpt() {
   for (size_t i = 0; i < matched_segments_->interpolated_matches_.size(); i++) {
     Eigen::Vector3d position_sensor1, position_sensor2;
     matched_segments_->interpolated_matches_[i].getPositions(&position_sensor1,
-                                                            &position_sensor2);
+                                                             &position_sensor2);
 
     optimization.addCorrespondence(position_sensor1, position_sensor2);
   }
 
   optimization.solve();
   Eigen::Vector3d angle_axis, translation;
-  optimization.getTranslation(&translation); 
+  optimization.getTranslation(&translation);
   optimization.getAngleAxis(&angle_axis);
 
   double angle = angle_axis.norm();
@@ -158,8 +157,8 @@ void transformTF2ToMsg(const tf2::Transform &tf2,
 void Scheduler::broadcastEstimatedTransform() {
   tf2_ros::TransformListener tfListener(tf_buffer_);
 
-  std::string frame_id_sensor1 = log_sensor1_.getFrameId();
-  std::string frame_id_sensor2 = log_sensor2_.getFrameId();
+  std::string frame_id_sensor1 = log_sensor1_->getFrameId();
+  std::string frame_id_sensor2 = log_sensor2_->getFrameId();
 
   geometry_msgs::TransformStamped bl_to_s1_transform_stamped;
   std::cout << frame_id_sensor1 << std::endl;
@@ -186,22 +185,22 @@ void Scheduler::broadcastEstimatedTransform() {
 
   // tf2::Transform bl_to_s2_transform = s1_to_s2_transform_;
 
-  std::cout << "base link to s2: "
-            << bl_to_s2_transform.getRotation().getAxis().x() << ","
-            << bl_to_s2_transform.getRotation().getAxis().y() << ","
-            << bl_to_s2_transform.getRotation().getAxis().z() << ",   "
-            << bl_to_s2_transform.getRotation().getAngle() << "," << std::endl;
+  // std::cout << "base link to s2: "
+  //           << bl_to_s2_transform.getRotation().getAxis().x() << ","
+  //           << bl_to_s2_transform.getRotation().getAxis().y() << ","
+  //           << bl_to_s2_transform.getRotation().getAxis().z() << ",   "
+  //           << bl_to_s2_transform.getRotation().getAngle() << "," << std::endl;
 
-  std::cout << "base link to s1: "
-            << bl_to_s1_transform.getRotation().getAxis().x() << ","
-            << bl_to_s1_transform.getRotation().getAxis().y() << ","
-            << bl_to_s1_transform.getRotation().getAxis().z() << ",   "
-            << bl_to_s1_transform.getRotation().getAngle() << "," << std::endl;
+  // std::cout << "base link to s1: "
+  //           << bl_to_s1_transform.getRotation().getAxis().x() << ","
+  //           << bl_to_s1_transform.getRotation().getAxis().y() << ","
+  //           << bl_to_s1_transform.getRotation().getAxis().z() << ",   "
+  //           << bl_to_s1_transform.getRotation().getAngle() << "," << std::endl;
 
-  std::cout << "s1 to s2: " << s1_to_s2_transform_.getRotation().getAxis().x()
-            << "," << s1_to_s2_transform_.getRotation().getAxis().y() << ","
-            << s1_to_s2_transform_.getRotation().getAxis().z() << ",   "
-            << s1_to_s2_transform_.getRotation().getAngle() << "," << std::endl;
+  // std::cout << "s1 to s2: " << s1_to_s2_transform_.getRotation().getAxis().x()
+  //           << "," << s1_to_s2_transform_.getRotation().getAxis().y() << ","
+  //           << s1_to_s2_transform_.getRotation().getAxis().z() << ",   "
+  //           << s1_to_s2_transform_.getRotation().getAngle() << "," << std::endl;
 
   static tf2_ros::TransformBroadcaster br;
   geometry_msgs::TransformStamped bl_to_s2_transform_stamped;
@@ -211,7 +210,7 @@ void Scheduler::broadcastEstimatedTransform() {
                          ros::Time::now(), "base_link", frame_id_sensor2);
 
   // bl_to_s2_transform_stamped.child_frame_id = frame_id_sensor2;
-  std::cout << bl_to_s2_transform_stamped.child_frame_id << std::endl;
+  // std::cout << bl_to_s2_transform_stamped.child_frame_id << std::endl;
 
   br.sendTransform(bl_to_s2_transform_stamped);
 }

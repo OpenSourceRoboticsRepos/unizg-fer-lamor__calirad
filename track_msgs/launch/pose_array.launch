@@ -12,9 +12,23 @@
   </node> 
 
   <!-- Calibration node -->
-  <node pkg="calirad_core" type="track_calibration_node" name="track_calibration" output="screen">
-    <remap from="tracks_sensor1" to="stereo/left/track3_array" />
-    <remap from="tracks_sensor2" to="stereo/right/track3_array" />
+  
+  <node pkg="calirad_core" type="track_calibration_node" name="track_calibration" launch-prefix="xterm -e gdb --args" output="screen">
+    <remap from="tracks_sensor1" to="/stereo/left/track3_array" />
+    <remap from="tracks_sensor2" to="/stereo/right/track3_array" />
   </node> 
+  
+
+<node pkg="tf2_ros" type="static_transform_publisher" name="earth_to_base_link" args="0 0 0 0 0 0  earth base_link" />
+<node pkg="tf2_ros" type="static_transform_publisher" name="link_to_sensor1" args="0 0 0 0 0 0  base_link sensor1" />
+<node pkg="tf2_ros" type="static_transform_publisher" name="link_to_sensor2_gt" args="1 0 -1  1.5709 0 -0.5030  base_link sensor2_gt" />
+<!--<node pkg="tf2_ros" type="static_transform_publisher" name="link_to_sensor2_est" args="0 0 0 0 0 0  base_link sensor2_est" />-->
+
+<node pkg="track_msgs" type="track3_to_markers_node" name="track_vis_sensor_left" ns="stereo/left">
+<remap from="/tracks3" to="/stereo/left/track3_array"/>
+</node>
+<node pkg="track_msgs" type="track3_to_markers_node" name="track_vis_sensor_right" ns="stereo/right">
+<remap from="/tracks3" to="track3_array"/>
+</node>
 
 </launch>

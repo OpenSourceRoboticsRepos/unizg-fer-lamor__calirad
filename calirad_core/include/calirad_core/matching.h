@@ -122,7 +122,8 @@ private:
   double time_delay_;
   double time_delay_lower_bound_;
   double time_delay_upper_bound_;
-  std::shared_ptr<TrackLog> log_sensor1_, log_sensor2_;
+  std::shared_ptr<TrackLog> log_sensor1_;
+  std::shared_ptr<TrackLog> log_sensor2_;
 };
 
 } // namespace calirad

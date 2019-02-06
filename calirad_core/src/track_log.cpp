@@ -175,8 +175,11 @@ void TrackLog::updateSegments(TrackFrame &track_frame, int frame_index) {
     // if track with uniqueid_ is not in the map of active segments, initialize
     // segment
     try {
-      active_segments_.at(track_id).linkTrackData(*current_track, frame_index,
-                                                  i, track_frame.getTime());
+      // active_segments_.at(track_id).linkTrackData(
+      //     *current_track, frame_index, i,
+      //     track_frame.getTime()); // probably redundant
+      active_segments_.at(track_id).linkTrackData(current_track, frame_index, i,
+                                                  track_frame.getTime());
     } catch (std::out_of_range &ex) {
       std::cout << "New segment initiated in updateSegments()." << std::endl;
       Segment new_segment(*current_track, frame_index, i,
@@ -218,11 +221,18 @@ Segment::Segment(const TrackData &track_data, const int frame_index,
   id_ = track_data.getId();
   is_active_ = true;
 }
-  // double Segment::getMeasurementTime(const int index) {
-  //   double measurement_time = gp_regression_.getMeasurementTime(index);
-  //   return measurement_time;
-  // };
-
+Segment::Segment(const TrackData &track_data, const int frame_index,
+                 const int track_index, double frame_time) {
+  start_time_ = end_time_ = frame_time;
+  length_ = 1;
+  frame_track_index_.push_back(std::make_pair(frame_index, track_index));
+  id_ = track_data.getId();
+  is_active_ = true;
+}
+// double Segment::getMeasurementTime(const int index) {
+//   double measurement_time = gp_regression_.getMeasurementTime(index);
+//   return measurement_time;
+// };
 
 void Segment::linkTrackData(const TrackData &track_data, const int frame_index,
                             const int track_index, double frame_time) {
@@ -242,7 +252,7 @@ void Segment::linkTrackData(const std::shared_ptr<TrackData> track_data_ptr,
 
 double Segment::getStartTime() const { return start_time_; }
 double Segment::getEndTime() const { return end_time_; }
-double Segment::getMeasurementTime(const int index){
+double Segment::getMeasurementTime(const int index) {
   return gp_regression_.getMeasurementTime(index);
 }
 

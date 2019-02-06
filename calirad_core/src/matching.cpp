@@ -51,8 +51,8 @@ void InterpolatedElement::getPositions(Eigen::Vector3d *position_sensor1,
   *position_sensor2 = state_sensor2_.block<3, 1>(0, 0);
 };
 double InterpolatedElement::getVelocityNormResidual() {
-  double residual =
-      state_sensor1_.block<3, 1>(3, 0).norm() - state_sensor2_.block<3, 1>(3, 0).norm();
+  double residual = state_sensor1_.block<3, 1>(3, 0).norm() -
+                    state_sensor2_.block<3, 1>(3, 0).norm();
   return residual;
 }
 
@@ -62,6 +62,8 @@ MatchedSegments::MatchedSegments() { time_delay_ = 0.0; };
 MatchedSegments::MatchedSegments(std::shared_ptr<TrackLog> log_sensor1,
                                  std::shared_ptr<TrackLog> log_sensor2) {
   time_delay_ = 0.0;
+  log_sensor1_ = log_sensor1;
+  log_sensor2_ = log_sensor2;
 }
 
 void MatchedSegments::clearMatches() { matches_.clear(); }
@@ -208,8 +210,11 @@ void MatchedSegments::simpleMatching(TrackLog &log_sensor1,
 }
 
 void MatchedSegments::simpleGPMatching() {
+
   int seg_number_sensor1 = log_sensor1_->getSegmentNumber();
   int seg_number_sensor2 = log_sensor2_->getSegmentNumber();
+  std::cout  << seg_number_sensor1 << ","
+            << seg_number_sensor2 << std::endl;
 
   for (size_t i = 0; i < seg_number_sensor1; i++) {
     std::shared_ptr<Segment> seg_sensor1 = log_sensor1_->getSegmentPtr(i);
@@ -219,7 +224,8 @@ void MatchedSegments::simpleGPMatching() {
     double seg_end_time_sensor1 = seg_sensor1->getEndTime();
 
     for (size_t j = 0; j < seg_number_sensor2; j++) {
-
+      std::cout << i << "," << j << "," << seg_number_sensor1 << ","
+                << seg_number_sensor2 << std::endl;
       std::shared_ptr<Segment> seg_sensor2 = log_sensor2_->getSegmentPtr(j);
       int seg_length_sensor2 = seg_sensor2->getSegmentLength();
       int seg_id_sensor2 = seg_sensor2->getId();
@@ -243,7 +249,7 @@ void MatchedSegments::simpleGPMatching() {
       }
 
       PairedSegments current_paired_segments(i, j);
-
+      std::cout << "Paired: " << i << "," << j << std::endl;
       int seg_element_index_sensor1 = 0;
       int seg_element_index_sensor2 = 0;
       double current_time_sensor1 = seg_start_time_sensor1;

@@ -48,6 +48,8 @@ void SubsriberPublisher::poseArrayCallback(
     track_array_.tracks[i].pos.x = pose_msg->poses[i].position.x;
     track_array_.tracks[i].pos.y = pose_msg->poses[i].position.y;
     track_array_.tracks[i].pos.z = pose_msg->poses[i].position.z;
+    track_array_.tracks[i].id = i;
+    track_array_.tracks[i].status = 1;
   }
   track3_pub_.publish(track_array_);
 }

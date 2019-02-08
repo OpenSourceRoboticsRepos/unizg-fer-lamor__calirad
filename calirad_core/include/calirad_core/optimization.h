@@ -166,7 +166,7 @@ public:
   void setBounds(double &lower_bound, double &upper_bound);
   void addCorrespondence();
   void solve();
-  double  getTimeDelay();
+  double getTimeDelay();
 
 private:
   ceres::Problem problem_;
@@ -189,11 +189,14 @@ private:
         matched_segments_->interpolateMatchesGP();
       }
 
-      for (size_t i = 0;
-           i < matched_segments_->interpolated_matches_.size(); i++) {
+      for (size_t i = 0; i < matched_segments_->interpolated_matches_.size();
+           i++) {
+
         residual[i] = matched_segments_->interpolated_matches_[i]
                           .getVelocityNormResidual();
       }
+      std::cout << *time_delay << " , "
+                << matched_segments_->interpolated_matches_.size() << std::endl;
       return true;
       // TODO calculate rasidual, it's size is unknown
 

@@ -34,7 +34,7 @@
 #include <tf2_ros/transform_listener.h>
 
 namespace calirad {
-#define CALIRAD_OPTIMIZATION_RATE 1
+#define CALIRAD_OPTIMIZATION_RATE 0.18
 
 /** \brief Class that handles tasks: data collection, calibration.
 *

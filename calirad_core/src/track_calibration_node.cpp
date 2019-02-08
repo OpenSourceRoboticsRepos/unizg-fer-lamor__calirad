@@ -30,7 +30,7 @@ int main(int argc, char *argv[]) {
 
   ros::NodeHandle nh(""), nh_param("~");
 
-  calirad::Scheduler scheduler(nh, "tracks_sensor1", "tracks_sensor2");
+  calirad::Scheduler scheduler(nh, "/stereo/left/track3_array", "/stereo/right/track3_array");
   scheduler.setTimerDuration(ros::Duration(1 / CALIRAD_OPTIMIZATION_RATE));
   ros::spin();
   ros::waitForShutdown();

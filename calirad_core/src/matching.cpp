@@ -213,8 +213,8 @@ void MatchedSegments::simpleGPMatching() {
 
   int seg_number_sensor1 = log_sensor1_->getSegmentNumber();
   int seg_number_sensor2 = log_sensor2_->getSegmentNumber();
-  std::cout  << seg_number_sensor1 << ","
-            << seg_number_sensor2 << std::endl;
+  std::cout << seg_number_sensor1 << "," << seg_number_sensor2 << std::endl;
+  segment_pair_list_.clear();
 
   for (size_t i = 0; i < seg_number_sensor1; i++) {
     std::shared_ptr<Segment> seg_sensor1 = log_sensor1_->getSegmentPtr(i);
@@ -333,6 +333,7 @@ void MatchedSegments::simpleGPMatching() {
 
 void MatchedSegments::interpolateMatchesGP() {
 
+  interpolated_matches_.clear();
   int paired_segments_number = segment_pair_list_.size();
 
   for (size_t i = 0; i < paired_segments_number; i++) {
@@ -342,7 +343,8 @@ void MatchedSegments::interpolateMatchesGP() {
     std::shared_ptr<Segment> seg_sensor1 =
         log_sensor1_->getSegmentPtr(segment_index_sensor1);
     std::shared_ptr<Segment> seg_sensor2 =
-        log_sensor1_->getSegmentPtr(segment_index_sensor2);
+        log_sensor2_->getSegmentPtr(segment_index_sensor2);
+
     int seg_id_sensor1 = seg_sensor1->getId();
 
     int seg_length_sensor1 = seg_sensor1->getSegmentLength();
@@ -359,21 +361,23 @@ void MatchedSegments::interpolateMatchesGP() {
     double common_start_time = segment_pair_list_[i].common_start_time_;
     double common_end_time = segment_pair_list_[i].common_end_time_;
     double current_time_sensor1 = segment_pair_list_[i].start_time_sensor1_;
-    double current_time_sensor2 = segment_pair_list_[i].start_time_sensor2_;
+    double current_time_sensor2 =
+        segment_pair_list_[i].start_time_sensor2_ + time_delay_;
     int seg_element_index_sensor1 = segment_pair_list_[i].start_index_sensor1_;
     int seg_element_index_sensor2 = segment_pair_list_[i].start_index_sensor2_;
 
     double next_time_sensor2;
     try {
       next_time_sensor2 =
-          seg_sensor2->getMeasurementTime(seg_element_index_sensor2 + 1);
+          seg_sensor2->getMeasurementTime(seg_element_index_sensor2 + 1) +
+          time_delay_;
     } catch (std::out_of_range &ex) {
       break;
     }
 
     Eigen::MatrixXd state_sensor1;
     Eigen::MatrixXd state_sensor2;
-    while (current_time_sensor1 < common_end_time) {
+    while (current_time_sensor1 <= common_end_time) {
       // First case: two measurements from sensor2 surround sensor1
       // measurement.
       if (current_time_sensor2 <= current_time_sensor1 &&
@@ -381,7 +385,7 @@ void MatchedSegments::interpolateMatchesGP() {
         seg_sensor1->gp_regression_.getPosteriorState(
             &state_sensor1, seg_element_index_sensor1);
         seg_sensor2->gp_regression_.interpolate(
-            &state_sensor2, current_time_sensor1, seg_element_index_sensor2,
+            &state_sensor2, current_time_sensor1 + time_delay_, seg_element_index_sensor2,
             (seg_element_index_sensor2 + 1));
         InterpolatedElement interpolated_element(state_sensor1, state_sensor2);
         interpolated_matches_.push_back(interpolated_element);
@@ -397,9 +401,9 @@ void MatchedSegments::interpolateMatchesGP() {
         try {
           seg_element_index_sensor2++;
           current_time_sensor2 =
-              seg_sensor2->getMeasurementTime(seg_element_index_sensor2);
+              seg_sensor2->getMeasurementTime(seg_element_index_sensor2) + time_delay_;
           next_time_sensor2 =
-              seg_sensor2->getMeasurementTime(seg_element_index_sensor2 + 1);
+              seg_sensor2->getMeasurementTime(seg_element_index_sensor2 + 1) + time_delay_;
         } catch (std::out_of_range &ex) {
           break;
         }

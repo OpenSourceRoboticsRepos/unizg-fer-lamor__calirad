@@ -13,10 +13,10 @@
 
   <!-- Calibration node -->
   
-  <node pkg="calirad_core" type="track_calibration_node" name="track_calibration" launch-prefix="xterm -e gdb --args" output="screen">
+  <!--<node pkg="calirad_core" type="track_calibration_node" name="track_calibration"  output="screen">
     <remap from="tracks_sensor1" to="/stereo/left/track3_array" />
     <remap from="tracks_sensor2" to="/stereo/right/track3_array" />
-  </node> 
+  </node> -->
   
 
 <node pkg="tf2_ros" type="static_transform_publisher" name="earth_to_base_link" args="0 0 0 0 0 0  earth base_link" />

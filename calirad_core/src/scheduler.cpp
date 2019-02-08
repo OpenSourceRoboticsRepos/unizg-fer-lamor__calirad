@@ -28,7 +28,7 @@ Scheduler::Scheduler(ros::NodeHandle nh, std::string subscribed_topic_sensor1,
   nh_ = nh;
   time_delay_lower_bound_ = -1.0;
   time_delay_lower_bound_ = 1.0;
-  time_delay_ = 0.0;
+  time_delay_ = 0.5;
   log_sensor1_ = std::make_shared<TrackLog>(subscribed_topic_sensor1);
   log_sensor2_ = std::make_shared<TrackLog>(subscribed_topic_sensor2);
   matched_segments_ =
@@ -52,17 +52,18 @@ void Scheduler::timerCallback(const ros::TimerEvent &event) {
   // }
   int number_of_interpolated_matches =
       matched_segments_->interpolated_matches_.size();
-  std::cout << "Number of matches: " << matched_segments_->matches_.size()
+  std::cout << "Number of matches: " << number_of_interpolated_matches
             << std::endl;
   if (number_of_interpolated_matches) {
     TimeDelayOpt time_delay_optimization(matched_segments_);
     time_delay_optimization.setBounds(time_delay_lower_bound_,
                                       time_delay_upper_bound_);
     time_delay_optimization.setInitialTimeDelay(time_delay_);
+    time_delay_optimization.addCorrespondence();
     time_delay_optimization.solve();
     time_delay_ = time_delay_optimization.getTimeDelay();
     std::cout << "Estimated time delay: " << time_delay_ << std::endl;
-    matchesToPositionRotTransOpt();
+    // matchesToPositionRotTransOpt();
   }
   broadcastEstimatedTransform();
 };
@@ -189,18 +190,22 @@ void Scheduler::broadcastEstimatedTransform() {
   //           << bl_to_s2_transform.getRotation().getAxis().x() << ","
   //           << bl_to_s2_transform.getRotation().getAxis().y() << ","
   //           << bl_to_s2_transform.getRotation().getAxis().z() << ",   "
-  //           << bl_to_s2_transform.getRotation().getAngle() << "," << std::endl;
+  //           << bl_to_s2_transform.getRotation().getAngle() << "," <<
+  //           std::endl;
 
   // std::cout << "base link to s1: "
   //           << bl_to_s1_transform.getRotation().getAxis().x() << ","
   //           << bl_to_s1_transform.getRotation().getAxis().y() << ","
   //           << bl_to_s1_transform.getRotation().getAxis().z() << ",   "
-  //           << bl_to_s1_transform.getRotation().getAngle() << "," << std::endl;
+  //           << bl_to_s1_transform.getRotation().getAngle() << "," <<
+  //           std::endl;
 
-  // std::cout << "s1 to s2: " << s1_to_s2_transform_.getRotation().getAxis().x()
+  // std::cout << "s1 to s2: " <<
+  // s1_to_s2_transform_.getRotation().getAxis().x()
   //           << "," << s1_to_s2_transform_.getRotation().getAxis().y() << ","
   //           << s1_to_s2_transform_.getRotation().getAxis().z() << ",   "
-  //           << s1_to_s2_transform_.getRotation().getAngle() << "," << std::endl;
+  //           << s1_to_s2_transform_.getRotation().getAngle() << "," <<
+  //           std::endl;
 
   static tf2_ros::TransformBroadcaster br;
   geometry_msgs::TransformStamped bl_to_s2_transform_stamped;

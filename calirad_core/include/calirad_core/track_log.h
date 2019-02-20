@@ -29,10 +29,11 @@
 #include <ros/ros.h>
 #include <unordered_map>
 #include <vector>
+#include <chrono>
 
 namespace calirad {
 #define CALIRAD_SEGMENT_TIMEOUT 1.0
-#define CALIRAD_SEGMENT_MAX_DURATION 5.0
+#define CALIRAD_SEGMENT_MAX_DURATION 29.0
 
 /** \brief Class that logs data about a single track in a signle time frame.
 *

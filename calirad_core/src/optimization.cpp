@@ -130,6 +130,7 @@ TimeDelayOpt::TimeDelayOpt(std::shared_ptr<MatchedSegments> matched_segments)
 
 void TimeDelayOpt::setInitialTimeDelay(const double &initial_time_delay) {
   time_delay_ = initial_time_delay;
+  time_delay_analytical_ = initial_time_delay;
 }
 
 void TimeDelayOpt::setBounds(double &lower_bound, double &upper_bound) {
@@ -145,8 +146,12 @@ void TimeDelayOpt::addCorrespondence() {
   auto number_of_correspondences =
       matched_segments_->interpolated_matches_.size();
 
+  problem_analytical_.AddResidualBlock(
+      new AnalyticalTimeDelayCostFunction(matched_segments_), NULL,
+      &time_delay_analytical_);
+
   ceres::CostFunction *cost_function =
-      new ceres::NumericDiffCostFunction<VelocityDelayResidual, ceres::CENTRAL,
+      new ceres::NumericDiffCostFunction<VelocityDelayResidual, ceres::RIDDERS,
                                          ceres::DYNAMIC, 1>(
           new VelocityDelayResidual(matched_segments_), ceres::TAKE_OWNERSHIP,
           number_of_correspondences);
@@ -154,10 +159,51 @@ void TimeDelayOpt::addCorrespondence() {
 }
 
 void TimeDelayOpt::solve() {
-  options_.minimizer_progress_to_stdout = true;
+  options_.minimizer_progress_to_stdout = false;
   ceres::Solve(options_, &problem_, &summary_);
+  std::cout << summary_.FullReport() << std::endl;
+  ceres::Solve(options_, &problem_analytical_, &summary_);
+  std::cout << summary_.FullReport() << std::endl;
+  std::cout << "\n\n\n\n\n\n\nEstimated time delay: " << time_delay_
+            << std::endl;
+  std::cout << "Estimated time delay analytical: " << time_delay_analytical_
+            << std::endl;
 }
 
-double TimeDelayOpt::getTimeDelay() {
-  return time_delay_;
+double TimeDelayOpt::getTimeDelay() { return time_delay_; }
+
+AnalyticalTimeDelayCostFunction::AnalyticalTimeDelayCostFunction(
+    std::shared_ptr<MatchedSegments> matched_segments)
+    : matched_segments_(matched_segments) {
+  // The first parameter is the preimage position.
+  mutable_parameter_block_sizes()->push_back(1);
+  set_num_residuals(matched_segments_->interpolated_matches_.size());
 }
+
+bool AnalyticalTimeDelayCostFunction::Evaluate(const double *const *time_delay,
+                                               double *residuals,
+                                               double **jacobians) const {
+  // Convert the preimage position `t` into a segment index `i0` and the
+  // line segment interpolation parameter `u`. `i1` is the index of the next
+  // control point.
+  if (*time_delay[0] != matched_segments_->getTimeDelay()) {
+    matched_segments_->setTimeDelay(*time_delay[0]);
+    matched_segments_->interpolateMatchesGP();
+  }
+
+  for (size_t i = 0; i < matched_segments_->interpolated_matches_.size(); i++) {
+    residuals[i] =
+        matched_segments_->interpolated_matches_[i].getVelocityNormResidual();
+  }
+
+  if (jacobians != NULL) {
+    for (size_t i = 0; i < matched_segments_->interpolated_matches_.size();
+         i++) {
+      jacobians[0][i] =
+          matched_segments_->interpolated_matches_[i].getVelocityNormJacobian();
+    }
+  }
+  // std::cout << *time_delay << " , "
+  //           << matched_segments_->interpolated_matches_.size() << std::endl;
+  return true;
+};

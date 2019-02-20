@@ -27,12 +27,14 @@ Scheduler::Scheduler(ros::NodeHandle nh, std::string subscribed_topic_sensor1,
   s1_to_s2_transform_.setIdentity();
   nh_ = nh;
   time_delay_lower_bound_ = -1.0;
-  time_delay_lower_bound_ = 1.0;
+  time_delay_upper_bound_ = 1.0;
   time_delay_ = 0.5;
   log_sensor1_ = std::make_shared<TrackLog>(subscribed_topic_sensor1);
   log_sensor2_ = std::make_shared<TrackLog>(subscribed_topic_sensor2);
   matched_segments_ =
       std::make_shared<MatchedSegments>(log_sensor1_, log_sensor2_);
+  matched_segments_->setTimeDelayBounds(time_delay_lower_bound_,
+                                        time_delay_upper_bound_);
 };
 
 void Scheduler::setTimerDuration(ros::Duration duration) {
@@ -40,6 +42,7 @@ void Scheduler::setTimerDuration(ros::Duration duration) {
 }
 
 void Scheduler::timerCallback(const ros::TimerEvent &event) {
+  
   matched_segments_->clearMatches();
   matched_segments_->simpleGPMatching();
   matched_segments_->interpolateMatchesGP();

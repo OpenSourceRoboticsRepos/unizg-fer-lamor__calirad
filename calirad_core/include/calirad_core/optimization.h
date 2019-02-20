@@ -172,7 +172,11 @@ private:
   ceres::Problem problem_;
   ceres::Solver::Options options_;
   ceres::Solver::Summary summary_;
+  ceres::Problem problem_analytical_;
+  ceres::Solver::Options options_analytical_;
+  ceres::Solver::Summary summary_analytical_;
   double time_delay_;
+  double time_delay_analytical_;
   double lower_bound_;
   double upper_bound_;
   std::shared_ptr<MatchedSegments> matched_segments_;
@@ -195,32 +199,8 @@ private:
         residual[i] = matched_segments_->interpolated_matches_[i]
                           .getVelocityNormResidual();
       }
-      std::cout << *time_delay << " , "
-                << matched_segments_->interpolated_matches_.size() << std::endl;
-      return true;
-      // TODO calculate rasidual, it's size is unknown
-
-      // T s1_point_sensor2[3];
-      // T s2_point_sensor2[3];
-      // T s1_point_sensor1[3];
-
-      // s1_point_sensor1[0] = T(point_sensor1_[0]);
-      // s1_point_sensor1[1] = T(point_sensor1_[1]);
-      // s1_point_sensor1[2] = T(point_sensor1_[2]);
-
-      // s2_point_sensor2[0] = T(point_sensor2_[0]);
-      // s2_point_sensor2[1] = T(point_sensor2_[1]);
-      // s2_point_sensor2[2] = T(point_sensor2_[2]);
-
-      // ceres::AngleAxisRotatePoint(angle_axis, s2_point_sensor2,
-      //                             s1_point_sensor2);
-
-      // residual[0] =
-      //     (s1_point_sensor2[0] + translation[0]) - s1_point_sensor1[0];
-      // residual[1] =
-      //     (s1_point_sensor2[1] + translation[1]) - s1_point_sensor1[1];
-      // residual[2] =
-      //     (s1_point_sensor2[2] + translation[2]) - s1_point_sensor1[2];
+      // std::cout << *time_delay << " , "
+      //           << matched_segments_->interpolated_matches_.size() << std::endl;
       return true;
     }
 
@@ -230,7 +210,19 @@ private:
     const Eigen::Vector3d point_sensor2_;
     std::shared_ptr<MatchedSegments> matched_segments_;
   };
+
+  
 };
+class AnalyticalTimeDelayCostFunction : public ceres::CostFunction {
+  public:
+    AnalyticalTimeDelayCostFunction(
+        std::shared_ptr<MatchedSegments> matched_segments);
+    virtual bool Evaluate(const double *const *time_delay, double *residuals,
+                          double **jacobians) const;
+
+  private:
+    std::shared_ptr<MatchedSegments> matched_segments_;
+  };
 } // namespace calirad
 
 #endif

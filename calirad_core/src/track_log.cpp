@@ -269,6 +269,7 @@ int Segment::getSegmentLength() const { return track_data_ptr_.size(); }
 int Segment::getId() const { return id_; };
 
 void Segment::GPRegression() {
+  auto start = std::chrono::high_resolution_clock::now();
   Eigen::MatrixXd measurement;
   double frame_time = 0;
   int segment_length = getSegmentLength();
@@ -279,6 +280,7 @@ void Segment::GPRegression() {
     frame_time = track_data_ptr_[i]->getTime();
     gp_regression_.addMeasurement(measurement, frame_time);
   }
+  auto check_1 = std::chrono::high_resolution_clock::now();
   gp_regression_.constructAinv();
   gp_regression_.constructC();
   gp_regression_.constructRinv();
@@ -286,6 +288,18 @@ void Segment::GPRegression() {
   gp_regression_.constructXprior();
   gp_regression_.constructPpriorInv();
 
+ auto check_2 = std::chrono::high_resolution_clock::now();
   gp_regression_.calculateXposterior();
+  auto end = std::chrono::high_resolution_clock::now();
+
+  std::chrono::duration<double> elapsed_measurements = check_1 - start;
+  std::chrono::duration<double> elapsed_matrices = check_2 - check_1;
+  std::chrono::duration<double> elapsed_posterior = end - check_2;
+  std::chrono::duration<double> elapsed_total = end - start;
+  std::cout << "Segment length: " << segment_length << 
+  "\n Time adding measurements: " <<  elapsed_measurements.count() << 
+  "\n Time constructing matrices: " <<  elapsed_matrices.count() << 
+  "\n Time calculating posterior: " <<  elapsed_posterior.count() << 
+  "\n Time GP regression total: " <<  elapsed_total.count() << std::endl;
   return;
 };

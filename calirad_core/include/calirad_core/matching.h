@@ -68,6 +68,7 @@ public:
   void getPositions(Eigen::Vector3d *position_sensor1,
                     Eigen::Vector3d *position_sensor2);
   double getVelocityNormResidual();
+  double getVelocityNormJacobian();
   // Eigen::MatrixXd getVelocityResidual();
 
 private:
@@ -84,7 +85,9 @@ public:
   int segment_index_sensor2_;
 
   int start_index_sensor1_;
+  int end_index_sensor1_;
   double start_time_sensor1_;
+  double end_time_sensor1_;
   int start_index_sensor2_;
   double start_time_sensor2_;
   double common_start_time_;
@@ -113,13 +116,27 @@ public:
   void simpleGPMatching();
   void interpolateMatchesGP();
   double getTimeDelay();
+  // double getInitialTimeDelay();
+  // double getTotalTimeDelay();
   void setTimeDelay(const double &time_delay);
+  void setTimeDelayBounds(const double &lower, const double &upper);
+  // void setInitialTimeDelay(const double &initial_time_delay);
   std::vector<MatchElement> matches_;
   std::vector<InterpolatedElement> interpolated_matches_;
   std::vector<PairedSegments> segment_pair_list_;
 
 private:
+  /**
+  time_delay_ is estimated, while the initial_time_delay is kept constant.
+  Even though they are both added to sensor2 timestamps, they are separated
+  for conveninece.
+  Time delay initialization can be done roughly by comparing timestamps of
+  messages with close arrive time.
+  Afterwards, lower and upper bounds limit the interval of time_delay_
+  around zero.
+  */
   double time_delay_;
+  double initial_time_delay_;
   double time_delay_lower_bound_;
   double time_delay_upper_bound_;
   std::shared_ptr<TrackLog> log_sensor1_;

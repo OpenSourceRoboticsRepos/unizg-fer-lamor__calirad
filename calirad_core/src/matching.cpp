@@ -66,13 +66,13 @@ double InterpolatedElement::getVelocityNormJacobian() {
 // MatchedSegments member functions
 MatchedSegments::MatchedSegments() {
   time_delay_ = 0.0;
-  initial_time_delay_ = 0.0;
+  initial_time_delay_ = 0.0; // 1551027606.0;
 };
 
 MatchedSegments::MatchedSegments(std::shared_ptr<TrackLog> log_sensor1,
                                  std::shared_ptr<TrackLog> log_sensor2) {
   time_delay_ = 0.0;
-  initial_time_delay_ = 0.0;
+  initial_time_delay_ = 0.0; // 1551027606.0;
   log_sensor1_ = log_sensor1;
   log_sensor2_ = log_sensor2;
 }
@@ -276,6 +276,8 @@ void MatchedSegments::simpleGPMatching() {
       double next_time_sensor2 =
           seg_sensor2->getMeasurementTime(1) + initial_time_delay_;
 
+      std::cout << current_time_sensor1 << " " << current_time_sensor2 << " "
+                << i << " " << j << "\n";
       current_paired_segments.common_start_time_ =
           std::max(seg_start_time_sensor1, seg_start_time_sensor2) +
           time_delay_upper_bound_;
@@ -301,7 +303,9 @@ void MatchedSegments::simpleGPMatching() {
         continue;
       }
       while (current_time_sensor1 >
-                 (seg_start_time_sensor2 + time_delay_upper_bound_) &&
+                 (seg_start_time_sensor2 +
+                  time_delay_upper_bound_) && // here is the problem for the
+                                              // optitrack!!!
              (seg_element_index_sensor2 < seg_length_sensor2)) {
         seg_element_index_sensor2++;
         current_time_sensor2 =

@@ -280,15 +280,48 @@ void Segment::GPRegression() {
     frame_time = track_data_ptr_[i]->getTime();
     gp_regression_.addMeasurement(measurement, frame_time);
   }
-  auto check_1 = std::chrono::high_resolution_clock::now();
-  gp_regression_.constructAinv();
-  gp_regression_.constructC();
-  gp_regression_.constructRinv();
-  gp_regression_.constructQinv();
-  gp_regression_.constructXprior();
-  gp_regression_.constructPpriorInv();
 
- auto check_2 = std::chrono::high_resolution_clock::now();
+  std::chrono::duration<double> elapsed_mid;
+  auto check_mid_start = std::chrono::high_resolution_clock::now();
+  auto check_1 = std::chrono::high_resolution_clock::now();
+
+  gp_regression_.constructAinv();
+  auto check_mid_end = std::chrono::high_resolution_clock::now();
+  elapsed_mid = check_mid_end - check_mid_start;
+  check_mid_start = check_mid_end;
+  std::cout << "Matrix time: " << elapsed_mid.count() << " , ";
+
+  gp_regression_.constructC();
+  check_mid_end = std::chrono::high_resolution_clock::now();
+  elapsed_mid = check_mid_end - check_mid_start;
+  check_mid_start = check_mid_end;
+  std::cout << "Matrix time: " << elapsed_mid.count() << " , ";
+
+  gp_regression_.constructRinv();
+  check_mid_end = std::chrono::high_resolution_clock::now();
+  elapsed_mid = check_mid_end - check_mid_start;
+  check_mid_start = check_mid_end;
+  std::cout << "Matrix time: " << elapsed_mid.count() << " , ";
+
+  gp_regression_.constructQinv();
+  check_mid_end = std::chrono::high_resolution_clock::now();
+  elapsed_mid = check_mid_end - check_mid_start;
+  check_mid_start = check_mid_end;
+  std::cout << "Matrix time: " << elapsed_mid.count() << " , ";
+
+  gp_regression_.constructXprior();
+  check_mid_end = std::chrono::high_resolution_clock::now();
+  elapsed_mid = check_mid_end - check_mid_start;
+  check_mid_start = check_mid_end;
+  std::cout << "Matrix time: " << elapsed_mid.count() << " , ";
+
+  gp_regression_.constructPpriorInv();
+  check_mid_end = std::chrono::high_resolution_clock::now();
+  elapsed_mid = check_mid_end - check_mid_start;
+  check_mid_start = check_mid_end;
+  std::cout << "Matrix time: " << elapsed_mid.count() << "\n";
+
+  auto check_2 = std::chrono::high_resolution_clock::now();
   gp_regression_.calculateXposterior();
   auto end = std::chrono::high_resolution_clock::now();
 
@@ -296,10 +329,11 @@ void Segment::GPRegression() {
   std::chrono::duration<double> elapsed_matrices = check_2 - check_1;
   std::chrono::duration<double> elapsed_posterior = end - check_2;
   std::chrono::duration<double> elapsed_total = end - start;
-  std::cout << "Segment length: " << segment_length << 
-  "\n Time adding measurements: " <<  elapsed_measurements.count() << 
-  "\n Time constructing matrices: " <<  elapsed_matrices.count() << 
-  "\n Time calculating posterior: " <<  elapsed_posterior.count() << 
-  "\n Time GP regression total: " <<  elapsed_total.count() << std::endl;
+  std::cout << "Segment length: " << segment_length
+            << "\n Time adding measurements: " << elapsed_measurements.count()
+            << "\n Time constructing matrices: " << elapsed_matrices.count()
+            << "\n Time calculating posterior: " << elapsed_posterior.count()
+            << "\n Time GP regression total: " << elapsed_total.count()
+            << std::endl;
   return;
 };

@@ -51,6 +51,9 @@ void Track3Markers::updateTrack3Markers(
     marker_array_.markers[i].header.frame_id = frame_string;
     speed_array_.markers[i].header.frame_id = frame_string;
     accel_array_.markers[i].header.frame_id = frame_string;
+    marker_array_.markers[i].header.stamp = track_array.header.stamp;
+    speed_array_.markers[i].header.stamp = track_array.header.stamp;
+    accel_array_.markers[i].header.stamp = track_array.header.stamp;
     marker_array_.markers[i].id = track_array.tracks[i].id;
     speed_array_.markers[i].id = track_array.tracks[i].id;
     accel_array_.markers[i].id = track_array.tracks[i].id;
@@ -122,11 +125,10 @@ void Track3Markers::updateTrack3Markers(
       float accel_length = 1 * sqrt(pow(track_array.tracks[i].acc.x, 2) +
                                     pow(track_array.tracks[i].acc.y, 2));
 
-    //   float accel_direction =
-    //       atan2(track_array.tracks[i].acc.y, track_array.tracks[i].acc.x);
+      //   float accel_direction =
+      //       atan2(track_array.tracks[i].acc.y, track_array.tracks[i].acc.x);
 
-      tf::Quaternion q_accel =
-          tf::createQuaternionFromRPY(0, 0, 0);
+      tf::Quaternion q_accel = tf::createQuaternionFromRPY(0, 0, 0);
 
       accel_array_.markers[i].pose.position.x = track_array.tracks[i].pos.x;
       accel_array_.markers[i].pose.position.y = track_array.tracks[i].pos.y;

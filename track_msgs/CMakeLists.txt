@@ -8,7 +8,7 @@ project(track_msgs)
 ## if COMPONENTS list like find_package(catkin REQUIRED COMPONENTS xyz)
 ## is used, also find other catkin packages
 find_package(catkin REQUIRED COMPONENTS
-  roscpp genmsg message_generation geometry_msgs)
+  roscpp genmsg message_generation geometry_msgs )
 
 ## System dependencies are found with CMake's conventions
 # find_package(Boost REQUIRED COMPONENTS system)
@@ -225,3 +225,5 @@ add_dependencies(pose_array_to_track3_node ${${PROJECT_NAME}_EXPORTED_TARGETS} $
 target_link_libraries(pose_array_to_track3_node
   ${catkin_LIBRARIES}
 )
+
+

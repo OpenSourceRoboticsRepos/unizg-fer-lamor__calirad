@@ -124,7 +124,7 @@ void PositionRotTransOpt::getQuaternion(double *q) {
 TimeDelayOpt::TimeDelayOpt(std::shared_ptr<MatchedSegments> matched_segments)
     : matched_segments_(matched_segments) {
   time_delay_ = 0.0;
-  lower_bound_ = 1.0;
+  lower_bound_ = -1.0;
   upper_bound_ = 1.0;
 }
 
@@ -150,22 +150,23 @@ void TimeDelayOpt::addCorrespondence() {
       new AnalyticalTimeDelayCostFunction(matched_segments_), NULL,
       &time_delay_analytical_);
 
-  ceres::CostFunction *cost_function =
-      new ceres::NumericDiffCostFunction<VelocityDelayResidual, ceres::RIDDERS,
-                                         ceres::DYNAMIC, 1>(
-          new VelocityDelayResidual(matched_segments_), ceres::TAKE_OWNERSHIP,
-          number_of_correspondences);
-  problem_.AddResidualBlock(cost_function, NULL, &time_delay_);
+  // ceres::CostFunction *cost_function =
+  //    new ceres::NumericDiffCostFunction<VelocityDelayResidual,
+  //    ceres::RIDDERS,
+  //                                       ceres::DYNAMIC, 1>(
+  //        new VelocityDelayResidual(matched_segments_), ceres::TAKE_OWNERSHIP,
+  //        number_of_correspondences);
+  // problem_.AddResidualBlock(cost_function, NULL, &time_delay_);
 }
 
 void TimeDelayOpt::solve() {
-  options_.minimizer_progress_to_stdout = false;
-  ceres::Solve(options_, &problem_, &summary_);
-  std::cout << summary_.FullReport() << std::endl;
+  // options_.minimizer_progress_to_stdout = false;
+  // ceres::Solve(options_, &problem_, &summary_);
+  // std::cout << summary_.FullReport() << std::endl;
   ceres::Solve(options_, &problem_analytical_, &summary_);
   std::cout << summary_.FullReport() << std::endl;
-  std::cout << "\n\n\n\n\n\n\nEstimated time delay: " << time_delay_
-            << std::endl;
+  // std::cout << "\n\n\n\n\n\n\nEstimated time delay: " << time_delay_
+  //          << std::endl;
   std::cout << "Estimated time delay analytical: " << time_delay_analytical_
             << std::endl;
 }

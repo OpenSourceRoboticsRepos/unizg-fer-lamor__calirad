@@ -42,7 +42,7 @@ void Scheduler::setTimerDuration(ros::Duration duration) {
 }
 
 void Scheduler::timerCallback(const ros::TimerEvent &event) {
-  
+
   matched_segments_->clearMatches();
   matched_segments_->simpleGPMatching();
   matched_segments_->interpolateMatchesGP();
@@ -156,7 +156,7 @@ void transformTF2ToMsg(const tf2::Transform &tf2,
                        geometry_msgs::TransformStamped &msg, ros::Time stamp,
                        const std::string &frame_id,
                        const std::string &child_frame_id);
-}
+} // namespace tf2
 
 void Scheduler::broadcastEstimatedTransform() {
   tf2_ros::TransformListener tfListener(tf_buffer_);

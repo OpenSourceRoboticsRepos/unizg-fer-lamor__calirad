@@ -200,7 +200,8 @@ private:
                           .getVelocityNormResidual();
       }
       // std::cout << *time_delay << " , "
-      //           << matched_segments_->interpolated_matches_.size() << std::endl;
+      //           << matched_segments_->interpolated_matches_.size() <<
+      //           std::endl;
       return true;
     }
 
@@ -210,19 +211,17 @@ private:
     const Eigen::Vector3d point_sensor2_;
     std::shared_ptr<MatchedSegments> matched_segments_;
   };
-
-  
 };
 class AnalyticalTimeDelayCostFunction : public ceres::CostFunction {
-  public:
-    AnalyticalTimeDelayCostFunction(
-        std::shared_ptr<MatchedSegments> matched_segments);
-    virtual bool Evaluate(const double *const *time_delay, double *residuals,
-                          double **jacobians) const;
+public:
+  AnalyticalTimeDelayCostFunction(
+      std::shared_ptr<MatchedSegments> matched_segments);
+  virtual bool Evaluate(const double *const *time_delay, double *residuals,
+                        double **jacobians) const;
 
-  private:
-    std::shared_ptr<MatchedSegments> matched_segments_;
-  };
+private:
+  std::shared_ptr<MatchedSegments> matched_segments_;
+};
 } // namespace calirad
 
 #endif

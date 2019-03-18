@@ -23,17 +23,17 @@
 
 #include "track_msgs/Track3Array.h"
 #include <Eigen/Dense>
+#include <chrono>
 #include <esgpr/core/gp_regression.h>
 #include <esgpr/model/constant_acceleration3.h>
 #include <memory>
 #include <ros/ros.h>
 #include <unordered_map>
 #include <vector>
-#include <chrono>
 
 namespace calirad {
 #define CALIRAD_SEGMENT_TIMEOUT 1.0
-#define CALIRAD_SEGMENT_MAX_DURATION 29.0
+#define CALIRAD_SEGMENT_MAX_DURATION 59.0
 
 /** \brief Class that logs data about a single track in a signle time frame.
 *

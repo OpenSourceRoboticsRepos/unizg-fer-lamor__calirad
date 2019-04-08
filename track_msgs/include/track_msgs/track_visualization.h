@@ -53,7 +53,7 @@ public:
   virtual ~Track3Markers();
   void setTrailLength(const int &length);
   void updateTrack3Markers(const track_msgs::Track3Array &track_array);
-  void initializePublisher(ros::NodeHandle *node_handler);
+  void initializePublisher(ros::NodeHandle *node_handler, ros::NodeHandle *node_handler_params);
   std_msgs::ColorRGBA getStatusColor(const int status);
 
   int trail_length_;
@@ -71,4 +71,5 @@ public:
   ros::Publisher accel_pub_;
   ros::Publisher strip_pub_;
   Colormap colormap;
+  std::string sensor_name_;
 };

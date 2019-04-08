@@ -26,14 +26,13 @@
 #include <chrono>
 #include <esgpr/core/gp_regression.h>
 #include <esgpr/model/constant_acceleration3.h>
+#include <fstream>
 #include <memory>
 #include <ros/ros.h>
 #include <unordered_map>
 #include <vector>
 
 namespace calirad {
-#define CALIRAD_SEGMENT_TIMEOUT 1.0
-#define CALIRAD_SEGMENT_MAX_DURATION 59.0
 
 /** \brief Class that logs data about a single track in a signle time frame.
 *
@@ -96,11 +95,7 @@ index and track index. Method getFrameTrackIndex() returns the same index pair
 */
 class Segment {
 public:
-  // Segment(const TrackData &track_data, const int frame_index,
-  //         const int track_index, double frame_time);
   Segment(const std::shared_ptr<TrackData> track_data_ptr);
-  // void linkTrackData(const TrackData &track_data, const int frame_index,
-  //  const int track_index, double frame_time);
   void linkTrackData(const std::shared_ptr<TrackData> track_data_ptr);
   double getStartTime() const;
   double getEndTime() const;
@@ -136,11 +131,20 @@ regresion if estimated for it.
 */
 class TrackLog {
 public:
-  TrackLog(std::string subscribed_topic);
+  TrackLog(std::string subscribed_topic, double timeout, double max_duration);
   std::shared_ptr<TrackFrame> getFramePtr(int frame_index);
   int getFrameNumber();
   std::shared_ptr<Segment> getSegmentPtr(int segment_index);
   int getSegmentNumber();
+  void setTimeout(const double &timeout);
+  void setMaxDuration(const double &max_duration);
+  double getLastFrameTimestamp();
+  double getLastFrameArrivalTime();
+  void setQc(std::vector<double> &q_c);
+  void setRk(std::vector<double> &r_k);
+  void setP0(std::vector<double> &p_0);
+  void setSensorName(std::string &sensor_name);
+  void getSensorName(std::string *sensor_name);
   std::shared_ptr<TrackData> getTrackPtr(std::pair<int, int> frame_track_index);
   std::string getFrameId();
 
@@ -148,13 +152,22 @@ private:
   void trackCallback(const track_msgs::Track3Array::ConstPtr &tracks_msg);
   void updateSegments(TrackFrame &track_frame, const int frame_index);
   void manageSegments();
+  void timerCallback(const ros::TimerEvent &event);
+  ros::Timer timer_;
   std::vector<TrackFrame> frame_;
   ros::Subscriber sub_;
   ros::NodeHandle n_;
-  std::string frame_id_;
+  std::string sensor_name_;
   std::vector<Segment> segments_;
   std::unordered_map<int, Segment> active_segments_;
   double last_frame_timestamp_;
+  bool segment_management_active_;
+  double last_frame_arrival_time_;
+  double max_duration_;
+  double timeout_;
+  Eigen::MatrixXd Q_c_;
+  Eigen::MatrixXd R_k_;
+  Eigen::MatrixXd P_0_;
 };
 
 } // namespace calirad

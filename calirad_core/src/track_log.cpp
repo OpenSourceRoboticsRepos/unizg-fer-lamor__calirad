@@ -114,12 +114,111 @@ std::shared_ptr<TrackData> TrackFrame::getTrackPtr(int track_index) {
 ///////////////////////////////////////////////////////////////////////////////
 
 // TrackLog member functions.
-TrackLog::TrackLog(std::string subscribed_topic) {
+TrackLog::TrackLog(std::string subscribed_topic, double timeout,
+                   double max_duration) {
   sub_ = n_.subscribe(subscribed_topic.c_str(), 1000, &TrackLog::trackCallback,
                       this);
+  timeout_ = timeout;
+  max_duration_ = max_duration;
+  timer_ =
+      n_.createTimer(ros::Duration(timeout_), &TrackLog::timerCallback, this);
+  segment_management_active_ = false;
+  last_frame_timestamp_ = 0.0;
+  last_frame_arrival_time_ = 0.0;
+  Q_c_.resize(3, 3);
+  R_k_.resize(3, 3);
+  P_0_.resize(9, 9);
+}
+void TrackLog::setTimeout(const double &timeout) { timeout_ = timeout; };
+void TrackLog::setMaxDuration(const double &max_duration) {
+  max_duration_ = max_duration;
+};
+void TrackLog::setSensorName(std::string &sensor_name) {
+  sensor_name_ = sensor_name;
 }
 
+void TrackLog::getSensorName(std::string *sensor_name) {
+  *sensor_name = sensor_name_;
+}
+
+void TrackLog::setQc(std::vector<double> &Q_c) {
+  Eigen::Matrix<double, 3, 3> eye_3;
+  eye_3 = Eigen::MatrixXd::Identity(3, 3);
+  if (Q_c.size() == 9) {
+    for (size_t i = 0; i < 3; i++) {
+      for (size_t j = 0; j < 3; j++) {
+        Q_c_(i, j) = Q_c[i * 3 + j];
+      }
+    }
+  } else if (Q_c.size() == 3) {
+    Q_c_ << eye_3;
+    for (size_t i = 0; i < 3; i++) {
+      Q_c_(i, i) = Q_c[i];
+    }
+  } else if (Q_c.size() == 1) {
+    Q_c_ << eye_3 * Q_c[0];
+  } else {
+    Q_c_ << eye_3;
+    std::cout << "Bad Qc size: " << Q_c.size() << ". Qc set to: \n";
+    std::cout << Q_c_ << "\n";
+  }
+};
+void TrackLog::setRk(std::vector<double> &R_k) {
+
+  Eigen::Matrix<double, 3, 3> eye_3;
+  eye_3 = Eigen::MatrixXd::Identity(3, 3);
+  if (R_k.size() == 9) {
+    for (size_t i = 0; i < 3; i++) {
+      for (size_t j = 0; j < 3; j++) {
+        R_k_(i, j) = R_k[i * 3 + j];
+      }
+    }
+  } else if (R_k.size() == 3) {
+    R_k_ << eye_3;
+    for (size_t i = 0; i < 3; i++) {
+      R_k_(i, i) = R_k[i];
+    }
+  } else if (R_k.size() == 1) {
+    R_k_ << eye_3 * R_k[0];
+  } else {
+    R_k_ << eye_3;
+    std::cout << "Bad Rk size: " << R_k.size() << ". Rk set to: \n";
+    std::cout << R_k_ << "\n";
+  }
+};
+
+void TrackLog::setP0(std::vector<double> &P_0) {
+  if (P_0.size() == 81) {
+    for (size_t i = 0; i < 9; i++) {
+      for (size_t j = 0; j < 9; j++) {
+        P_0_(i, j) = P_0[i * 9 + j];
+      }
+    }
+  } else if (P_0.size() == 9) {
+    Eigen::Matrix<double, 9, 9> eye_9;
+    eye_9 = Eigen::MatrixXd::Identity(9, 9);
+    P_0_ << eye_9;
+    for (size_t i = 0; i < 9; i++) {
+      P_0_(i, i) = P_0[i];
+    }
+  } else if (P_0.size() == 1) {
+    Eigen::Matrix<double, 9, 9> eye_9;
+    eye_9 = Eigen::MatrixXd::Identity(9, 9);
+    P_0_ << eye_9 * P_0[0];
+  } else {
+    Eigen::Matrix<double, 9, 9> eye_9;
+    eye_9 = Eigen::MatrixXd::Identity(9, 9);
+    P_0_ << eye_9;
+    std::cout << "Bad P0 size: " << P_0.size() << ". P0 set to: \n";
+    std::cout << P_0_ << "\n";
+  }
+};
+
+void TrackLog::timerCallback(const ros::TimerEvent &event) { manageSegments(); }
+
 int TrackLog::getFrameNumber() { return frame_.size(); }
+double TrackLog::getLastFrameTimestamp() { return last_frame_timestamp_; }
+double TrackLog::getLastFrameArrivalTime() { return last_frame_arrival_time_; }
 
 std::shared_ptr<TrackData>
 TrackLog::getTrackPtr(std::pair<int, int> frame_track_index) {
@@ -154,11 +253,11 @@ std::shared_ptr<Segment> TrackLog::getSegmentPtr(int segment_index) {
   }
 }
 
-std::string TrackLog::getFrameId() { return frame_id_; }
-
 void TrackLog::trackCallback(
     const track_msgs::Track3Array::ConstPtr &tracks_msg) {
   last_frame_timestamp_ = tracks_msg->header.stamp.toSec();
+  last_frame_arrival_time_ = ros::Time::now().toSec();
+
   TrackFrame track_frame(tracks_msg);
   if (track_frame.getTrackNumber()) {
     int frame_index = getFrameNumber();
@@ -169,15 +268,13 @@ void TrackLog::trackCallback(
 }
 
 void TrackLog::updateSegments(TrackFrame &track_frame, int frame_index) {
+
   for (int i = 0; i < track_frame.getTrackNumber(); i++) {
     std::shared_ptr<TrackData> current_track = track_frame.getTrackPtr(i);
     int track_id = current_track->getId();
-    // if track with uniqueid_ is not in the map of active segments, initialize
+    // if track with unique id is not in the map of active segments, initialize
     // segment
     try {
-      // active_segments_.at(track_id).linkTrackData(
-      //     *current_track, frame_index, i,
-      //     track_frame.getTime()); // probably redundant
       active_segments_.at(track_id).linkTrackData(current_track);
     } catch (std::out_of_range &ex) {
       std::cout << "New segment initiated in updateSegments()." << std::endl;
@@ -188,15 +285,26 @@ void TrackLog::updateSegments(TrackFrame &track_frame, int frame_index) {
 };
 
 void TrackLog::manageSegments() {
+  if (segment_management_active_) {
+    return;
+  }
+  segment_management_active_ = true;
+  double current_time = ros::Time::now().toSec();
+  auto frame_time_diff = current_time - last_frame_arrival_time_;
+
   for (auto it = active_segments_.cbegin(); it != active_segments_.cend();) {
     double time_diff = last_frame_timestamp_ - it->second.getEndTime();
     double segment_length = it->second.getEndTime() - it->second.getStartTime();
 
-    bool segment_timeout = time_diff > CALIRAD_SEGMENT_TIMEOUT;
-    bool segment_too_long = segment_length > CALIRAD_SEGMENT_MAX_DURATION;
+    bool segment_timeout = time_diff > timeout_;
+    bool frame_timeout = frame_time_diff > timeout_;
+    bool segment_too_long = segment_length > max_duration_;
 
-    if (segment_timeout || segment_too_long) {
+    if (segment_timeout || segment_too_long || frame_timeout) {
       Segment current_segment = it->second;
+      current_segment.gp_regression_.model_.setRk(R_k_);
+      current_segment.gp_regression_.model_.setQc(Q_c_);
+      current_segment.gp_regression_.model_.setP0(P_0_);
       current_segment.GPRegression();
       segments_.push_back(current_segment);
       active_segments_.erase(it++);
@@ -204,6 +312,7 @@ void TrackLog::manageSegments() {
       ++it;
     }
   }
+  segment_management_active_ = false;
 };
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -211,14 +320,6 @@ void TrackLog::manageSegments() {
 
 // Segment member functions.
 
-// Segment::Segment(const TrackData &track_data, const int frame_index,
-//                  const int track_index, double frame_time) {
-//   start_time_ = end_time_ = frame_time;
-//   length_ = 1;
-//   frame_track_index_.push_back(std::make_pair(frame_index, track_index));
-//   id_ = track_data.getId();
-//   is_active_ = true;
-// }  old
 Segment::Segment(const std::shared_ptr<TrackData> track_data_ptr) {
   start_time_ = end_time_ = track_data_ptr->getTime();
   length_ = 1;
@@ -226,25 +327,14 @@ Segment::Segment(const std::shared_ptr<TrackData> track_data_ptr) {
   is_active_ = true;
   track_data_ptr_.push_back(track_data_ptr);
 }
-// double Segment::getMeasurementTime(const int index) {
-//   double measurement_time = gp_regression_.getMeasurementTime(index);
-//   return measurement_time;
-// };
-
-// void Segment::linkTrackData(const TrackData &track_data, const int
-// frame_index,
-//                             const int track_index, double frame_time) {
-//   end_time_ = frame_time;
-//   length_++;
-//   frame_track_index_.push_back(std::make_pair(frame_index, track_index));
-// }  // old, to remove
 
 void Segment::linkTrackData(const std::shared_ptr<TrackData> track_data_ptr) {
-  end_time_ = track_data_ptr->getTime();
-  length_++;
-  // frame_track_index_.push_back(std::make_pair(frame_index, track_index)); //
-  // old
-  track_data_ptr_.push_back(track_data_ptr);
+  auto new_end_time = track_data_ptr->getTime();
+  if (new_end_time > end_time_) {
+    end_time_ = new_end_time;
+    length_++;
+    track_data_ptr_.push_back(track_data_ptr);
+  }
 }
 
 double Segment::getStartTime() const { return start_time_; }
@@ -269,71 +359,74 @@ int Segment::getSegmentLength() const { return track_data_ptr_.size(); }
 int Segment::getId() const { return id_; };
 
 void Segment::GPRegression() {
-  auto start = std::chrono::high_resolution_clock::now();
+  // auto start = std::chrono::high_resolution_clock::now();
   Eigen::MatrixXd measurement;
   double frame_time = 0;
+  double last_frame_time = 0;
   int segment_length = getSegmentLength();
-  gp_regression_.setN(segment_length);
 
+  gp_regression_.setN(segment_length);
+  int wrong_detection = 0;
   for (size_t i = 0; i < segment_length; i++) {
-    measurement = track_data_ptr_[i]->getPos();
     frame_time = track_data_ptr_[i]->getTime();
+    measurement = track_data_ptr_[i]->getPos();
     gp_regression_.addMeasurement(measurement, frame_time);
   }
 
-  std::chrono::duration<double> elapsed_mid;
-  auto check_mid_start = std::chrono::high_resolution_clock::now();
-  auto check_1 = std::chrono::high_resolution_clock::now();
+  // std::chrono::duration<double> elapsed_mid;
+  // auto check_mid_start = std::chrono::high_resolution_clock::now();
+  // auto check_1 = std::chrono::high_resolution_clock::now();
 
   gp_regression_.constructAinv();
-  auto check_mid_end = std::chrono::high_resolution_clock::now();
-  elapsed_mid = check_mid_end - check_mid_start;
-  check_mid_start = check_mid_end;
-  std::cout << "Matrix time: " << elapsed_mid.count() << " , ";
+  // auto check_mid_end = std::chrono::high_resolution_clock::now();
+  // elapsed_mid = check_mid_end - check_mid_start;
+  // check_mid_start = check_mid_end;
+  // std::cout << "Matrix time: " << elapsed_mid.count() << " , ";
 
   gp_regression_.constructC();
-  check_mid_end = std::chrono::high_resolution_clock::now();
-  elapsed_mid = check_mid_end - check_mid_start;
-  check_mid_start = check_mid_end;
-  std::cout << "Matrix time: " << elapsed_mid.count() << " , ";
+  // check_mid_end = std::chrono::high_resolution_clock::now();
+  // elapsed_mid = check_mid_end - check_mid_start;
+  // check_mid_start = check_mid_end;
+  // std::cout << "Matrix time: " << elapsed_mid.count() << " , ";
 
   gp_regression_.constructRinv();
-  check_mid_end = std::chrono::high_resolution_clock::now();
-  elapsed_mid = check_mid_end - check_mid_start;
-  check_mid_start = check_mid_end;
-  std::cout << "Matrix time: " << elapsed_mid.count() << " , ";
+  // check_mid_end = std::chrono::high_resolution_clock::now();
+  // elapsed_mid = check_mid_end - check_mid_start;
+  // check_mid_start = check_mid_end;
+  // std::cout << "Matrix time: " << elapsed_mid.count() << " , ";
 
   gp_regression_.constructQinv();
-  check_mid_end = std::chrono::high_resolution_clock::now();
-  elapsed_mid = check_mid_end - check_mid_start;
-  check_mid_start = check_mid_end;
-  std::cout << "Matrix time: " << elapsed_mid.count() << " , ";
+  // check_mid_end = std::chrono::high_resolution_clock::now();
+  // elapsed_mid = check_mid_end - check_mid_start;
+  // check_mid_start = check_mid_end;
+  // std::cout << "Matrix time: " << elapsed_mid.count() << " , ";
 
   gp_regression_.constructXprior();
-  check_mid_end = std::chrono::high_resolution_clock::now();
-  elapsed_mid = check_mid_end - check_mid_start;
-  check_mid_start = check_mid_end;
-  std::cout << "Matrix time: " << elapsed_mid.count() << " , ";
+  // check_mid_end = std::chrono::high_resolution_clock::now();
+  // elapsed_mid = check_mid_end - check_mid_start;
+  // check_mid_start = check_mid_end;
+  // std::cout << "Matrix time: " << elapsed_mid.count() << " , ";
 
   gp_regression_.constructPpriorInv();
-  check_mid_end = std::chrono::high_resolution_clock::now();
-  elapsed_mid = check_mid_end - check_mid_start;
-  check_mid_start = check_mid_end;
-  std::cout << "Matrix time: " << elapsed_mid.count() << "\n";
+  // check_mid_end = std::chrono::high_resolution_clock::now();
+  // elapsed_mid = check_mid_end - check_mid_start;
+  // check_mid_start = check_mid_end;
+  // std::cout << "Matrix time: " << elapsed_mid.count() << "\n";
 
-  auto check_2 = std::chrono::high_resolution_clock::now();
+  // auto check_2 = std::chrono::high_resolution_clock::now();
   gp_regression_.calculateXposterior();
-  auto end = std::chrono::high_resolution_clock::now();
+  // auto end = std::chrono::high_resolution_clock::now();
 
-  std::chrono::duration<double> elapsed_measurements = check_1 - start;
-  std::chrono::duration<double> elapsed_matrices = check_2 - check_1;
-  std::chrono::duration<double> elapsed_posterior = end - check_2;
-  std::chrono::duration<double> elapsed_total = end - start;
-  std::cout << "Segment length: " << segment_length
-            << "\n Time adding measurements: " << elapsed_measurements.count()
-            << "\n Time constructing matrices: " << elapsed_matrices.count()
-            << "\n Time calculating posterior: " << elapsed_posterior.count()
-            << "\n Time GP regression total: " << elapsed_total.count()
-            << std::endl;
+  // std::chrono::duration<double> elapsed_measurements = check_1 - start;
+  // std::chrono::duration<double> elapsed_matrices = check_2 - check_1;
+  // std::chrono::duration<double> elapsed_posterior = end - check_2;
+  // std::chrono::duration<double> elapsed_total = end - start;
+  // std::cout << "Segment length: " << segment_length
+  //           << "\n Time adding measurements: " <<
+  //           elapsed_measurements.count()
+  //           << "\n Time constructing matrices: " << elapsed_matrices.count()
+  //           << "\n Time calculating posterior: " << elapsed_posterior.count()
+  //           << "\n Time GP regression total: " << elapsed_total.count()
+  //           << std::endl;
   return;
 };

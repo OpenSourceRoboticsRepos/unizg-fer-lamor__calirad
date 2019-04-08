@@ -26,11 +26,60 @@ Scheduler::Scheduler(ros::NodeHandle nh, std::string subscribed_topic_sensor1,
                      std::string subscribed_topic_sensor2) {
   s1_to_s2_transform_.setIdentity();
   nh_ = nh;
-  time_delay_lower_bound_ = -1.0;
-  time_delay_upper_bound_ = 1.0;
-  time_delay_ = 0.5;
-  log_sensor1_ = std::make_shared<TrackLog>(subscribed_topic_sensor1);
-  log_sensor2_ = std::make_shared<TrackLog>(subscribed_topic_sensor2);
+
+  nh_.param("calibration_update_time", calibration_update_time_, double(10.0));
+  setTimerDuration(ros::Duration(calibration_update_time_));
+
+  nh_.param("publish_tf", publish_tf_, bool(true));
+
+  nh_.param("time_delay_lower_bound", time_delay_lower_bound_, double(-1.0));
+  nh_.param("time_delay_upper_bound", time_delay_upper_bound_, double(1.0));
+  nh_.param("set_initial_time_delay", initial_time_delay_set_, bool(false));
+  if (initial_time_delay_set_) {
+    nh_.param("initial_time_delay", initial_time_delay_, double(0.0));
+  }
+  time_delay_ = 0.0;
+
+  double segment_timeout_sensor1, segment_timeout_sensor2,
+      segment_max_duration_sensor1, segment_max_duration_sensor2;
+  nh_.param("segment_timeout_sensor1", segment_timeout_sensor1, double(0.3));
+  nh_.param("segment_timeout_sensor2", segment_timeout_sensor2, double(0.3));
+  nh_.param("segment_max_duration_sensor1", segment_max_duration_sensor1,
+            double(60));
+  nh_.param("segment_max_duration_sensor2", segment_max_duration_sensor2,
+            double(60));
+  log_sensor1_ = std::make_shared<TrackLog>(subscribed_topic_sensor1,
+                                            segment_timeout_sensor1,
+                                            segment_max_duration_sensor1);
+  log_sensor2_ = std::make_shared<TrackLog>(subscribed_topic_sensor2,
+                                            segment_timeout_sensor2,
+                                            segment_max_duration_sensor2);
+  std::string sensor1_name, sensor2_name;
+  nh_.param("sensor1_name", sensor1_name, std::string("sensor1"));
+  nh_.param("sensor2_name", sensor2_name, std::string("sensor2"));
+  log_sensor1_->setSensorName(sensor1_name);
+  log_sensor2_->setSensorName(sensor2_name);
+
+  std::vector<double> Q_c_sensor1;
+  std::vector<double> R_k_sensor1;
+  std::vector<double> P_0_sensor1;
+  std::vector<double> Q_c_sensor2;
+  std::vector<double> R_k_sensor2;
+  std::vector<double> P_0_sensor2;
+  nh_.getParam("Q_c_sensor1", Q_c_sensor1);
+  nh_.getParam("R_k_sensor1", R_k_sensor1);
+  nh_.getParam("P_0_sensor1", P_0_sensor1);
+  nh_.getParam("Q_c_sensor2", Q_c_sensor2);
+  nh_.getParam("R_k_sensor2", R_k_sensor2);
+  nh_.getParam("P_0_sensor2", P_0_sensor2);
+
+  log_sensor1_->setQc(Q_c_sensor1);
+  log_sensor1_->setRk(R_k_sensor1);
+  log_sensor1_->setP0(P_0_sensor1);
+  log_sensor2_->setQc(Q_c_sensor2);
+  log_sensor2_->setRk(R_k_sensor2);
+  log_sensor2_->setP0(P_0_sensor2);
+
   matched_segments_ =
       std::make_shared<MatchedSegments>(log_sensor1_, log_sensor2_);
   matched_segments_->setTimeDelayBounds(time_delay_lower_bound_,
@@ -43,21 +92,26 @@ void Scheduler::setTimerDuration(ros::Duration duration) {
 
 void Scheduler::timerCallback(const ros::TimerEvent &event) {
 
+  if (initial_time_delay_set_) {
+    matched_segments_->setInitialTimeDelay(initial_time_delay_);
+  } else {
+    double arrival_time_diff = log_sensor2_->getLastFrameArrivalTime() -
+                               log_sensor1_->getLastFrameArrivalTime();
+    double timestamp_diff = log_sensor2_->getLastFrameTimestamp() -
+                            log_sensor1_->getLastFrameTimestamp();
+    matched_segments_->setInitialTimeDelay(timestamp_diff - arrival_time_diff);
+  }
+
+  int last_number_of_interpolated_matches =
+      matched_segments_->interpolated_matches_.size();
   matched_segments_->clearMatches();
   matched_segments_->simpleGPMatching();
   matched_segments_->interpolateMatchesGP();
-
-  // int number_of_matches = matched_segments_->matches_.size();
-  // std::cout << "Number of matches: " << matched_segments_->matches_.size()
-  //           << std::endl;
-  // if (number_of_matches) {
-  //   matchesToNonLinRotationOpt();
-  // }
   int number_of_interpolated_matches =
       matched_segments_->interpolated_matches_.size();
-  std::cout << "Number of matches: " << number_of_interpolated_matches
-            << std::endl;
-  if (number_of_interpolated_matches) {
+
+  if (number_of_interpolated_matches &&
+      last_number_of_interpolated_matches != number_of_interpolated_matches) {
     TimeDelayOpt time_delay_optimization(matched_segments_);
     time_delay_optimization.setBounds(time_delay_lower_bound_,
                                       time_delay_upper_bound_);
@@ -65,90 +119,48 @@ void Scheduler::timerCallback(const ros::TimerEvent &event) {
     time_delay_optimization.addCorrespondence();
     time_delay_optimization.solve();
     time_delay_ = time_delay_optimization.getTimeDelay();
-    std::cout << "Estimated time delay: " << time_delay_ << std::endl;
-    // matchesToPositionRotTransOpt();
+    initial_time_delay_ = matched_segments_->getInitialTimeDelay();
+    total_time_delay_ = time_delay_ + initial_time_delay_;
+    std::cout << "\nEstimated time delay:\n" << std::setprecision(20)
+              << total_time_delay_ << "\n\n";
+    ExtrinsicCalibration extrinsic_calibration(matched_segments_);
+    extrinsic_calibration.solveSVD();
+    extrinsic_calibration.getTranslation(&translation_);
+    extrinsic_calibration.getAngleAxis(&angle_axis_);
+    extrinsic_calibration.getAngleAxisEigen(&angle_axis_eigen_);
+    setTF2Transform();
+
+    nh_.setParam("time_delay", total_time_delay_);
+    nh_.setParam("translation", translation_);
+    nh_.setParam("angle_axis", angle_axis_);
   }
-  broadcastEstimatedTransform();
+  if (publish_tf_) {
+    broadcastEstimatedTransform();
+  }
 };
 
-void Scheduler::matchesToNonLinRotationOpt() {
-
-  NonLinRotationOpt non_lin_rotation_opt;
-
-  for (size_t i = 0; i < matched_segments_->matches_.size(); i++) {
-    std::pair<int, int> index_sensor1 =
-        matched_segments_->matches_[i].getIndexSensor1();
-    std::pair<int, int> index_sensor2 =
-        matched_segments_->matches_[i].getIndexSensor2();
-
-    Eigen::Vector3d vel_sensor1 =
-        (log_sensor1_->getTrackPtr(index_sensor1))->getVel();
-    Eigen::Vector3d vel_sensor2 =
-        (log_sensor2_->getTrackPtr(index_sensor2))->getVel();
-
-    non_lin_rotation_opt.addCorrespondence(vel_sensor1, vel_sensor2);
-  }
-  non_lin_rotation_opt.solve();
-
-  Eigen::Vector3d angle_axis = non_lin_rotation_opt.getAngleAxis();
-  double angle = angle_axis.norm();
-  Eigen::Vector3d axis;
-  if (angle != 0.0) {
-    axis = angle_axis.normalized();
-  } else {
-    axis << 0, 0, 1;
-  }
-
-  tf2::Vector3 tf2_axis(axis[0], axis[1], axis[2]);
-
-  std::cout << angle_axis[0] << "," << angle_axis[1] << "," << angle_axis[2]
-            << " , " << angle << " , " << tf2_axis[0] << "," << tf2_axis[1]
-            << "," << tf2_axis[2] << std::endl;
-
-  tf2::Quaternion tf2_quaternion(tf2_axis, angle);
-
-  s1_to_s2_transform_.setRotation(tf2_quaternion);
-}
-
-void Scheduler::matchesToPositionRotTransOpt() {
-
-  PositionRotTransOpt optimization;
-
-  for (size_t i = 0; i < matched_segments_->interpolated_matches_.size(); i++) {
-    Eigen::Vector3d position_sensor1, position_sensor2;
-    matched_segments_->interpolated_matches_[i].getPositions(&position_sensor1,
-                                                             &position_sensor2);
-
-    optimization.addCorrespondence(position_sensor1, position_sensor2);
-  }
-
-  optimization.solve();
+void Scheduler::setTF2Transform() {
   Eigen::Vector3d angle_axis, translation;
-  optimization.getTranslation(&translation);
-  optimization.getAngleAxis(&angle_axis);
 
-  double angle = angle_axis.norm();
+  double angle = angle_axis_eigen_.angle();
   Eigen::Vector3d axis;
   if (angle != 0.0) {
-    axis = angle_axis.normalized();
+    axis = angle_axis_eigen_.axis();
   } else {
     axis << 0, 0, 1;
   }
 
   tf2::Vector3 tf2_axis(axis[0], axis[1], axis[2]);
-
-  // std::cout << angle_axis[0] << "," << angle_axis[1] << "," << angle_axis[2]
-  //           << " , " << angle << " , " << tf2_axis[0] << "," << tf2_axis[1]
-  //           << "," << tf2_axis[2] << std::endl;
-
   tf2::Quaternion tf2_quaternion(tf2_axis, angle);
+  tf2::Vector3 tf2_translation(translation_[0], translation_[1],
+                               translation_[2]);
 
+  s1_to_s2_transform_.setOrigin(tf2_translation);
   s1_to_s2_transform_.setRotation(tf2_quaternion);
 }
 
 // forward-declaration of functions since they are defined in buffer_core.cpp,
-// but
-// not declared in buffer_core.h
+// but not declared in buffer_core.h
 namespace tf2 {
 void transformMsgToTF2(const geometry_msgs::Transform &msg,
                        tf2::Transform &tf2);
@@ -161,19 +173,15 @@ void transformTF2ToMsg(const tf2::Transform &tf2,
 void Scheduler::broadcastEstimatedTransform() {
   tf2_ros::TransformListener tfListener(tf_buffer_);
 
-  std::string frame_id_sensor1 = log_sensor1_->getFrameId();
-  std::string frame_id_sensor2 = log_sensor2_->getFrameId();
+  std::string sensor1_name, sensor2_name;
+  log_sensor1_->getSensorName(&sensor1_name);
+  log_sensor2_->getSensorName(&sensor2_name);
 
   geometry_msgs::TransformStamped bl_to_s1_transform_stamped;
-  std::cout << frame_id_sensor1 << std::endl;
 
-  // // problem with lookupTransform
   try {
-    // tfListener.waitForTransform('sensor1',"base_link", ros::Time(0),
-    // ros::Duration(10.0) );
     bl_to_s1_transform_stamped = tf_buffer_.lookupTransform(
-        "base_link", "sensor1", ros::Time(0), ros::Duration(0.5));
-    // std::cout << "BU" << std::endl;
+        "base_link", sensor1_name, ros::Time(0), ros::Duration(0.5));
   } catch (tf2::TransformException &ex) {
     ROS_WARN("%s", ex.what());
     return;
@@ -185,40 +193,11 @@ void Scheduler::broadcastEstimatedTransform() {
 
   tf2::Transform bl_to_s2_transform = bl_to_s1_transform * s1_to_s2_transform_;
 
-  // end of problem
-
-  // tf2::Transform bl_to_s2_transform = s1_to_s2_transform_;
-
-  // std::cout << "base link to s2: "
-  //           << bl_to_s2_transform.getRotation().getAxis().x() << ","
-  //           << bl_to_s2_transform.getRotation().getAxis().y() << ","
-  //           << bl_to_s2_transform.getRotation().getAxis().z() << ",   "
-  //           << bl_to_s2_transform.getRotation().getAngle() << "," <<
-  //           std::endl;
-
-  // std::cout << "base link to s1: "
-  //           << bl_to_s1_transform.getRotation().getAxis().x() << ","
-  //           << bl_to_s1_transform.getRotation().getAxis().y() << ","
-  //           << bl_to_s1_transform.getRotation().getAxis().z() << ",   "
-  //           << bl_to_s1_transform.getRotation().getAngle() << "," <<
-  //           std::endl;
-
-  // std::cout << "s1 to s2: " <<
-  // s1_to_s2_transform_.getRotation().getAxis().x()
-  //           << "," << s1_to_s2_transform_.getRotation().getAxis().y() << ","
-  //           << s1_to_s2_transform_.getRotation().getAxis().z() << ",   "
-  //           << s1_to_s2_transform_.getRotation().getAngle() << "," <<
-  //           std::endl;
-
-  static tf2_ros::TransformBroadcaster br;
+  // tf2_ros::TransformBroadcaster br;
   geometry_msgs::TransformStamped bl_to_s2_transform_stamped;
 
-  frame_id_sensor2 = "sensor2_est";
   tf2::transformTF2ToMsg(bl_to_s2_transform, bl_to_s2_transform_stamped,
-                         ros::Time::now(), "base_link", frame_id_sensor2);
+                         ros::Time::now(), "base_link", sensor2_name);
 
-  // bl_to_s2_transform_stamped.child_frame_id = frame_id_sensor2;
-  // std::cout << bl_to_s2_transform_stamped.child_frame_id << std::endl;
-
-  br.sendTransform(bl_to_s2_transform_stamped);
+  br_.sendTransform(bl_to_s2_transform_stamped);
 }

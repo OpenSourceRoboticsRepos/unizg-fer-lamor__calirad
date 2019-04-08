@@ -42,33 +42,19 @@ void Track3Markers::setTrailLength(const int &length) {
 void Track3Markers::updateTrack3Markers(
     const track_msgs::Track3Array &track_array) {
 
-  std::string frame_string = "tracks";
-  if (!track_array.header.frame_id.empty()) {
-    frame_string = track_array.header.frame_id;
-  }
   int marker_num = track_array.tracks.size();
   for (size_t i = 0; i < marker_num; i++) {
-    marker_array_.markers[i].header.frame_id = frame_string;
-    speed_array_.markers[i].header.frame_id = frame_string;
-    accel_array_.markers[i].header.frame_id = frame_string;
+    marker_array_.markers[i].header.frame_id = sensor_name_;
+    speed_array_.markers[i].header.frame_id = sensor_name_;
+    accel_array_.markers[i].header.frame_id = sensor_name_;
     marker_array_.markers[i].header.stamp = track_array.header.stamp;
     speed_array_.markers[i].header.stamp = track_array.header.stamp;
     accel_array_.markers[i].header.stamp = track_array.header.stamp;
     marker_array_.markers[i].id = track_array.tracks[i].id;
     speed_array_.markers[i].id = track_array.tracks[i].id;
     accel_array_.markers[i].id = track_array.tracks[i].id;
-    // marker_array_.markers[i].lifetime=ros::Duration(0.1);
-    // speed_array_.markers[i].lifetime=ros::Duration(0.1);
-    // accel_array_.markers[i].lifetime=ros::Duration(0.1);
 
-    // ROS_INFO("%s",marker_array_.markers[i].header.frame_id.c_str());
     if (track_array.tracks[i].status > 0) {
-      // setting current position marker
-
-      //   float track_orientation =
-      //       atan2(track_array.tracks[i].pos.y, track_array.tracks[i].pos.x);
-      //   tf::Quaternion q_pos =
-      //   tf::createQuaternionFromRPY(0, 0, track_orientation);
       tf::Quaternion q_pos = tf::createQuaternionFromRPY(0, 0, 0);
 
       marker_array_.markers[i].pose.position.x = track_array.tracks[i].pos.x;
@@ -80,9 +66,9 @@ void Track3Markers::updateTrack3Markers(
       marker_array_.markers[i].pose.orientation.w = q_pos.getW();
       marker_array_.markers[i].action = visualization_msgs::Marker::ADD;
       marker_array_.markers[i].type = marker_type_;
-      marker_array_.markers[i].scale.x = 0.2;
-      marker_array_.markers[i].scale.y = 0.2;
-      marker_array_.markers[i].scale.z = 0.2;
+      marker_array_.markers[i].scale.x = 0.05;
+      marker_array_.markers[i].scale.y = 0.05;
+      marker_array_.markers[i].scale.z = 0.05;
       marker_array_.markers[i].color =
           getStatusColor(track_array.tracks[i].status);
 
@@ -125,9 +111,6 @@ void Track3Markers::updateTrack3Markers(
       float accel_length = 1 * sqrt(pow(track_array.tracks[i].acc.x, 2) +
                                     pow(track_array.tracks[i].acc.y, 2));
 
-      //   float accel_direction =
-      //       atan2(track_array.tracks[i].acc.y, track_array.tracks[i].acc.x);
-
       tf::Quaternion q_accel = tf::createQuaternionFromRPY(0, 0, 0);
 
       accel_array_.markers[i].pose.position.x = track_array.tracks[i].pos.x;
@@ -168,15 +151,19 @@ void Track3Markers::updateTrack3Markers(
   accel_pub_.publish(accel_array_);
 }
 
-void Track3Markers::initializePublisher(ros::NodeHandle *node_handler) {
+void Track3Markers::initializePublisher(ros::NodeHandle *node_handler,
+                                        ros::NodeHandle *node_handler_params) {
   nh_ = node_handler;
+  node_handler_params->param("sensor_name", sensor_name_,
+                             std::string("sensor1"));
+
   marker_array_.markers.resize(marker_num_);
   speed_array_.markers.resize(marker_num_);
   accel_array_.markers.resize(marker_num_);
   for (size_t i = 0; i < marker_num_; i++) {
-    marker_array_.markers[i].scale.x = 1;
-    marker_array_.markers[i].scale.y = 1;
-    marker_array_.markers[i].scale.z = 1;
+    marker_array_.markers[i].scale.x = 0.1;
+    marker_array_.markers[i].scale.y = 0.1;
+    marker_array_.markers[i].scale.z = 0.1;
     marker_array_.markers[i].color.r = 1;
     marker_array_.markers[i].color.a = 1;
     marker_array_.markers[i].points.resize(1);

@@ -1,0 +1,22 @@
+# Track calibration parameters
+calibration_update_time:        1                  # default: 10 
+# Parameters related to time delay optimization initialization
+time_delay_lower_bound:        -1                 # default: -1
+time_delay_upper_bound:         1                 # default:  1
+set_initial_time_delay:       false               # default: false # initial time delay is set by comparing arrival times and timestamps, when true initial_time_delay is used
+initial_time_delay:             0                 # default: 0
+#
+publish_tf:        true                           # default: true
+#
+#GP regression parameters
+segment_timeout_sensor1:        0.3               # default: 0.3
+segment_timeout_sensor2:        0.3              # default: 0.3
+segment_max_duration_sensor1:   10                # default: 60
+segment_max_duration_sensor2:   10                # default: 60
+# Matrices can be set as a list of size: 1, N, NxN. If the list size is 1, Identity matrix is assumed; Size N sets creates diagonal matrix, will the NxN specifies the full matrix. Wrong size will initialize the default value and report the error.
+Q_c_sensor1:  [1]                             # default: [1,0,0,0,1,0,0,0,1]
+R_k_sensor1:  [0.001]                             # default: [1,0,0,0,1,0,0,0,1]
+P_0_sensor1:  [500]                                 # default: [1]
+Q_c_sensor2:  [1]                 # default: [1,0,0,0,1,0,0,0,1]
+R_k_sensor2:  [0.001]                             # default: [1,0,0,0,1,0,0,0,1]
+P_0_sensor2:  [500]                                 # default: [1]

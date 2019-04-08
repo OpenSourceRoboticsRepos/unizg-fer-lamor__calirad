@@ -23,6 +23,7 @@
 
 #include <Eigen/Dense>
 #include <calirad_core/track_log.h>
+#include <fstream>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -40,9 +41,6 @@ class MatchElement {
 public:
   MatchElement(std::pair<int, int> index_sensor1,
                std::pair<int, int> index_sensor2, std::pair<int, int> segments);
-  // MatchElement(std::pair<int, int> index_sensor1,
-  //              std::pair<int, int> index_sensor2, std::pair<int, int>
-  //              segments);
   std::pair<int, int> getIndexSensor1();
   std::pair<int, int> getIndexSensor2();
   std::pair<int, int> getIndexSegments();
@@ -116,11 +114,11 @@ public:
   void simpleGPMatching();
   void interpolateMatchesGP();
   double getTimeDelay();
-  // double getInitialTimeDelay();
+  double getInitialTimeDelay();
   // double getTotalTimeDelay();
   void setTimeDelay(const double &time_delay);
   void setTimeDelayBounds(const double &lower, const double &upper);
-  // void setInitialTimeDelay(const double &initial_time_delay);
+  void setInitialTimeDelay(const double &initial_time_delay);
   std::vector<MatchElement> matches_;
   std::vector<InterpolatedElement> interpolated_matches_;
   std::vector<PairedSegments> segment_pair_list_;

@@ -1,12 +1,14 @@
 # calirad
 -----
 
-This ROS toolbox is an implementation of trackig-based calibration  accompanying the [Spatio-Temporal Multisensor Calibration based on Gaussian Processes Target Tracking](https://lamor.fer.hr/images/50020776/Persic2019.pdf) paper (submitted to ICRA 2019). 
+This ROS toolbox is an implementation of trackig-based calibration  accompanying the [Spatio-Temporal Multisensor Calibration based on Gaussian Processes Target Tracking](https://lamor.fer.hr/images/50020776/Persic2019.pdf) paper (submitted to IROS 2019). 
 
-The toolbox currently only supports extrinsic calibration. 
-Temporal calibration based on Gaussian Processes implemented by [ESGPR](bitbucket.org/unizg-fer-lamor/esgpr) library 
-is coming soon. Estimated date of arrival is end of November 2018.
-Matlab implementation of the algorithm is already available upon request.
+The toolbox can be used with various sensor combinations, as long as both sensors can provide a 3D position of a tracked object.
+The output of the toolbox is:
+* an extrinsic calibration given by TF2 frames and through ROS parameter server,
+* time delay between the sensors (based on timestamps) given through ROS parameter server. 
+
+ The toolbox is based on Exactly Sparse Gaussian Process Regression implemented by [ESGPR](bitbucket.org/unizg-fer-lamor/esgpr)
 
 -----
 
@@ -21,10 +23,11 @@ sudo apt install libeigen3-dev
 ```
 ##### [ROS](http://www.ros.org/)
 
+#### USAGE
+
 
 #### TO DO
 
-* include Gaussian process based correspondence matching and temporal calibration.
 
 -----
 

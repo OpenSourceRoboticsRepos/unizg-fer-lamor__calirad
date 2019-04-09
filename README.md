@@ -9,11 +9,13 @@ The output of the toolbox is:
  - an extrinsic calibration given by TF2 frames and through ROS parameter server,
  - time delay between the sensors (based on timestamps) given through ROS parameter server. 
 
- The toolbox is based on Exactly Sparse Gaussian Process Regression implemented by [ESGPR](bitbucket.org/unizg-fer-lamor/esgpr).
+ The toolbox is based on Exactly Sparse Gaussian Process Regression implemented by [ESGPR](http://www.bitbucket.org/unizg-fer-lamor/esgpr).
 
 -----
 
 ### PREREQUISITES
+
+##### [ESGPR](http://www.bitbucket.org/unizg-fer-lamor/esgpr)
 
 ##### [Ceres](http://ceres-solver.org/)
 [Installation instructions](http://ceres-solver.org/installation.html)

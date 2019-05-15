@@ -122,6 +122,132 @@ public:
 private:
   std::shared_ptr<MatchedSegments> matched_segments_;
 };
+
+
+class NonLinRotationOpt {
+public:
+  NonLinRotationOpt();
+  void setInitialParameters(std::vector<double> &initial_params);
+  void setLowerBounds(std::vector<double> &lower_bounds);
+  void setUpperBounds(std::vector<double> &upper_bounds);
+  void addCorrespondence(Eigen::Vector3d vector_sensor1,
+                         Eigen::Vector3d vector_sensor2);
+  void solve();
+  Eigen::Vector3d getEulerAngles();
+  Eigen::Vector3d getAngleAxis();
+  void getQuaternion(double *q);
+
+private:
+  ceres::Problem problem_;
+  ceres::Solver::Options options_;
+  ceres::Solver::Summary summary_;
+  double roll_;
+  double pitch_;
+  double yaw_;
+  double angle_axis_[3];
+
+  struct VectorResidual {
+    VectorResidual(Eigen::Vector3d vector_sensor1,
+                   Eigen::Vector3d vector_sensor2)
+        : vector_sensor1_(vector_sensor1), vector_sensor2_(vector_sensor2) {}
+
+    template <typename T>
+    bool operator()(const T *const angle_axis, T *residual) const {
+      T R[9];
+      T s1_vector_sensor2[3];
+      T s2_vector_sensor2[3];
+      T s1_vector_sensor1[3];
+
+      s1_vector_sensor1[0] = T(vector_sensor1_[0]);
+      s1_vector_sensor1[1] = T(vector_sensor1_[1]);
+      s1_vector_sensor1[2] = T(vector_sensor1_[2]);
+
+      s2_vector_sensor2[0] = T(vector_sensor2_[0]);
+      s2_vector_sensor2[1] = T(vector_sensor2_[1]);
+      s2_vector_sensor2[2] = T(vector_sensor2_[2]);
+
+      ceres::AngleAxisRotatePoint(angle_axis, s2_vector_sensor2,
+                                  s1_vector_sensor2);
+
+      residual[0] = s1_vector_sensor2[0] - s1_vector_sensor1[0];
+      residual[1] = s1_vector_sensor2[1] - s1_vector_sensor1[1];
+      residual[2] = s1_vector_sensor2[2] - s1_vector_sensor1[2];
+      return true;
+    }
+
+  private:
+    // Observations for a sample.
+    const Eigen::Vector3d vector_sensor1_;
+    const Eigen::Vector3d vector_sensor2_;
+  };
+};
+
+/////// Find rotation and translation by minimizing position reprojection error
+class PositionRotTransOpt {
+public:
+  PositionRotTransOpt();
+  void setInitialParameters(std::vector<double> &initial_params);
+  void setLowerBounds(std::vector<double> &lower_bounds);
+  void setUpperBounds(std::vector<double> &upper_bounds);
+  void addCorrespondence(Eigen::Vector3d vector_sensor1,
+                         Eigen::Vector3d vector_sensor2);
+  void solve();
+  Eigen::Vector3d getEulerAngles();
+  // Eigen::Vector3d getAngleAxis();
+  void getAngleAxis(Eigen::Vector3d *angle_axis);
+  void getTranslation(Eigen::Vector3d *translation);
+  void getQuaternion(double *q);
+
+private:
+  ceres::Problem problem_;
+  ceres::Solver::Options options_;
+  ceres::Solver::Summary summary_;
+  double roll_;
+  double pitch_;
+  double yaw_;
+  double angle_axis_[3];
+  double translation_[3];
+
+  struct PointResidual {
+    PointResidual(Eigen::Vector3d point_sensor1, Eigen::Vector3d point_sensor2)
+        : point_sensor1_(point_sensor1), point_sensor2_(point_sensor2) {}
+
+    template <typename T>
+    bool operator()(const T *const angle_axis, const T *const translation,
+                    T *residual) const {
+
+      T s1_point_sensor2[3];
+      T s2_point_sensor2[3];
+      T s1_point_sensor1[3];
+
+      s1_point_sensor1[0] = T(point_sensor1_[0]);
+      s1_point_sensor1[1] = T(point_sensor1_[1]);
+      s1_point_sensor1[2] = T(point_sensor1_[2]);
+
+      s2_point_sensor2[0] = T(point_sensor2_[0]);
+      s2_point_sensor2[1] = T(point_sensor2_[1]);
+      s2_point_sensor2[2] = T(point_sensor2_[2]);
+
+      ceres::AngleAxisRotatePoint(angle_axis, s2_point_sensor2,
+                                  s1_point_sensor2);
+
+      residual[0] =
+          (s1_point_sensor2[0] + translation[0]) - s1_point_sensor1[0];
+      residual[1] =
+          (s1_point_sensor2[1] + translation[1]) - s1_point_sensor1[1];
+      residual[2] =
+          (s1_point_sensor2[2] + translation[2]) - s1_point_sensor1[2];
+      return true;
+    }
+
+  private:
+    // Observations for a sample.
+    const Eigen::Vector3d point_sensor1_;
+    const Eigen::Vector3d point_sensor2_;
+  };
+};
+
+
 } // namespace calirad
 
 #endif

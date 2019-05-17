@@ -1,0 +1,58 @@
+<launch>
+  <arg name="launch_prefix" default="" /> <!-- set to value="gdbserver localhost:10000" for remote debugging -->
+  <arg name="node_namespace" default="lidar_opti" />
+  <arg name="sensor1_name" default="velodyne"/>
+  <arg name="sensor2_name" default="camera"/>
+  <arg name="sensor3_name" default="optitrack"/>
+  
+  <!-- Set parameters -->
+  <rosparam command="load" file="$(find calirad_core)/config/calibration_parameters.yaml" ns="$(arg node_namespace)" />
+  <rosparam param="sensor1_name" subst_value="True" ns="$(arg node_namespace)">$(arg sensor1_name)</rosparam>
+  <rosparam param="sensor2_name" subst_value="True" ns="$(arg node_namespace)">$(arg sensor2_name)</rosparam>
+
+
+  <!--Visualization of triangle-->
+  <!--<node pkg="track_msgs" type="track3_to_markers_node" name="track_vis_velodyne" ns="velodyne" output="screen">
+    <remap from="/tracks3" to="track3_array"/>
+    <param name="sensor_name" value="$(arg sensor1_name)"/>
+  </node>-->
+
+  <!--Visualization of optirack marker-->
+  <!--<node pkg="track_msgs" type="track3_to_markers_node" name="track_vis_optitrack" ns="optitrack" output="screen">
+    <remap from="/tracks3" to="track3_array"/>
+    <param name="sensor_name" value="$(arg sensor3_name)"/>
+  </node>-->
+
+ <!--Visualization of camera detections-->
+  <!--<node pkg="track_msgs" type="track3_to_markers_node" name="track_vis_camera" ns="camera" output="screen">
+    <remap from="/tracks3" to="track3_array"/>
+    <param name="sensor_name" value="$(arg sensor2_name)"/>
+  </node>-->
+
+  
+  <!--Calibration node-->
+  <node pkg="calirad_core" type="track_calibration_node" name="$(arg node_namespace)" clear_params="true" output="screen" launch-prefix="$(arg launch_prefix)" >
+  <remap from="track3_array_sensor1" to="velodyne/track3_array"/>
+  <remap from="track3_array_sensor2" to="camera/track3_array"/>
+  </node>
+
+
+
+  <!--Necessary tf transforms-->
+  <node pkg="tf2_ros" type="static_transform_publisher" name="earth_to_base_link" args="0 0 0 0 0 0  earth base_link" />
+  <node pkg="tf2_ros" type="static_transform_publisher" name="link_to_sensor1" args="0 0 0 0 0 0  base_link $(arg sensor1_name)" />
+  <node pkg="tf2_ros" type="static_transform_publisher" name="link_to_sensor2" args="0 0 0 0 0 0  base_link $(arg sensor2_name)" />
+  <node pkg="tf2_ros" type="static_transform_publisher" name="link_to_sensor3" args="0 0 0 0 0 0  base_link $(arg sensor3_name)" />
+
+  <!--Conversion of AprilTag detections to Track3Array messages with visualization-->
+  <!-- Left camera -->
+  
+
+  
+  <!--Start the example bag file -->
+  <!--<node pkg="rosbag" type="play" name="bag_file_player" output="screen" args="/home/jura/bags/journal/experiment_2/lidar_opti_velo_detections.bag -d 1  -r 100 -s 0 -u 310"/> -->
+  
+  <!--Start Rviz vizualization-->
+  <!--<node pkg="rviz" type="rviz" name="marker_visualization_rviz" args="-d $(find calirad_core)/config/example.rviz" />-->
+
+</launch>

@@ -1,0 +1,32 @@
+<launch>
+
+  <!-- Left camera -->
+
+  <node pkg="camera_utils" type="pub_camera_info.py" name="pub_camera_info_left" output="screen">
+    <param name="calib" value="$(find camera_utils)/config/color_camera_21_02_2019.yaml" />
+    <remap from="image_raw" to="/camera/image_raw" />
+    <remap from="camera_info" to="/camera/camera_info" />
+  </node>
+
+  <node pkg="image_proc" type="image_proc" name="image_proc_left" output="screen" ns="camera">
+    <remap from="image_raw" to="image_raw" />
+    <remap from="camera_info" to="camera_info" />
+  </node>
+
+
+  
+  <rosparam command="load" file="$(find camera_utils)/config/settings_mono.yaml" />
+  <rosparam command="load" file="$(find camera_utils)/config/tags_mono.yaml"  />
+
+
+ <node pkg="apriltags2_ros" type="apriltags2_ros_continuous_node" name="camera_apriltag2_detector" clear_params="true" output="screen" >
+    <!-- Remap topics from those used in code to those on the ROS network -->
+  <rosparam command="load" file="$(find camera_utils)/config/settings_mono.yaml" />
+  <rosparam command="load" file="$(find camera_utils)/config/tags_mono.yaml"  />
+    <remap from="image_rect" to="camera/image_rect" />
+    <remap from="camera_info" to="camera/camera_info" />
+    <param name="camera_frame" type="str" value="camera" />
+    <param name="publish_tag_detections_image" type="bool" value="true" />      <!-- default: false -->
+  </node>
+
+</launch>

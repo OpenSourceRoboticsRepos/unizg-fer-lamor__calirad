@@ -1,0 +1,22 @@
+<launch>
+
+  <!-- Camera -->
+
+  <node pkg="track_msgs" type="april_detections_to_track3_array_node.py" name="april_to_track3_array" output="screen">
+    <remap from="track3_array" to="/stereo/left/track3_array" />
+    <remap from="tag_detections" to="tag_detections" />
+  </node>
+
+  <!-- Optitrack -->
+  <node pkg="track_msgs" type="pose_stamped_to_track3_array_node.py" name="optitrack_to_track3_array" output="screen">
+    <remap from="track3_array" to="/stereo/right/track3_array" />
+    <remap from="pose_stamped" to="/vrpn_client_node/RigidBody1/pose" />
+  </node>
+  <node pkg="track_msgs" type="track3_to_markers_node" name="track_vis_sensor_left" ns="stereo/left">
+<remap from="/tracks3" to="track3_array"/>
+</node>
+<node pkg="track_msgs" type="track3_to_markers_node" name="track_vis_sensor_right" ns="stereo/right">
+<remap from="/tracks3" to="track3_array"/>
+</node>
+
+</launch>

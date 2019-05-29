@@ -4,13 +4,14 @@ from track_msgs.msg import Track3Array
 from track_msgs.msg import Track3
 from apriltags2_ros.msg import AprilTagDetectionArray
 
-pub = rospy.Publisher('track3_array', Track3Array, queue_size=10) 
+pub = rospy.Publisher('track3', Track3Array, queue_size=10)
 
 def callback(detection_msg):
     global pub
-    # rospy.loginfo(rospy.get_caller_id() + "I heard %s", data.data)    
+    # rospy.loginfo(rospy.get_caller_id() + "I heard %s", data.data)
     track_array = Track3Array()
     track_array.header = detection_msg.header
+    print(track_array.header.stamp)
     if (len(detection_msg.detections) == 0):
         return
     for i in range(0,len(detection_msg.detections)):
@@ -22,7 +23,8 @@ def callback(detection_msg):
         track.status = 1
         track_array.tracks.append(track)
     pub.publish(track_array)
-    
+
+
 def listener():
 
     rospy.Subscriber("tag_detections", AprilTagDetectionArray, callback)

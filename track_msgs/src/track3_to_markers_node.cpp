@@ -37,7 +37,7 @@ private:
   Track3Markers markers_;
 };
 
-SubsriberPublisher::SubsriberPublisher(ros::NodeHandle &n, ros::NodeHandle &n_params) { 
+SubsriberPublisher::SubsriberPublisher(ros::NodeHandle &n, ros::NodeHandle &n_params) {
   n_ = n;
   n_params_ = n_params;
   markers_.initializePublisher(&n_, &n_params_); }
@@ -52,11 +52,11 @@ int main(int argc, char *argv[]) {
   ros::NodeHandle n;
   ros::NodeHandle n_params("~");
   SubsriberPublisher sp(n,n_params);
-  sp.sub_ = sp.n_.subscribe("/tracks3", 1000,
+  sp.sub_ = sp.n_.subscribe("track3", 1000,
                             &SubsriberPublisher::tracks3Callback, &sp);
-  
+
   ROS_INFO("Subscribed to: %s", sp.sub_.getTopic().c_str());
-  
+
   ros::spin();
 
   return 0;

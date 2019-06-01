@@ -149,6 +149,8 @@ private:
   ros::Publisher pub_;
   ros::Publisher track3_pub_;
   pcl::PointCloud<pcl::PointXYZI>::Ptr input_cloud_;
+  pcl::PointCloud<pcl::PointXYZI>::Ptr triangle_publish_;
+  pcl::PointCloud<pcl::PointXYZI>::Ptr triangle_publish_candidate_;
   pcl::PointCloud<pcl::PointXYZI>::Ptr subsampled_cloud_;
   tf2::Transform lidar_to_triangle_transform_;
   tf2_ros::TransformBroadcaster br_;
@@ -169,6 +171,10 @@ private:
   double last_update_time_;
   double time_difference_;
   double polygon_max_speed_;
+  bool azimuth_timestamp_compensation_;
+  double cut_angle_;
+  double sampling_time_;
+  double time_scale_;
 
   //   void timerCallback(const ros::TimerEvent &event);
   //   void setTF2Transform();

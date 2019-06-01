@@ -25,6 +25,13 @@ PolygonTracker::PolygonTracker(ros::NodeHandle nh, ros::NodeHandle nh_params,
 
   lidar_to_triangle_transform_.setIdentity();
   pcl::console::setVerbosityLevel(pcl::console::L_ALWAYS);
+  cut_angle_ = 3.1416;
+  if (cut_angle_ < 0.0) {
+    cut_angle_ = cut_angle_ + 2 * M_PI;
+  }
+  sampling_time_ = 0.1;
+  time_scale_ = sampling_time_ / (2 * M_PI);
+  azimuth_timestamp_compensation_ = true;
 };
 
 void PolygonTracker::LoadPolygonModel() {
@@ -84,6 +91,8 @@ void PolygonTracker::pointCloudCallback(
   bool tracker_updated;
 
   input_cloud_.reset(new pcl::PointCloud<pcl::PointXYZI>);
+  triangle_publish_.reset(new pcl::PointCloud<pcl::PointXYZI>);
+  triangle_publish_candidate_.reset(new pcl::PointCloud<pcl::PointXYZI>);
   subsampled_cloud_.reset(new pcl::PointCloud<pcl::PointXYZI>);
   pcl::fromROSMsg(*msg, *input_cloud_);
 
@@ -121,33 +130,37 @@ bool PolygonTracker::initializeDetection() {
 };
 bool PolygonTracker::updateDetection() {
   auto start = std::chrono::system_clock::now();
-  sensor_msgs::PointCloud2 cloud_msg;
-  pcl::toROSMsg(*input_cloud_, cloud_msg);
-  cloud_msg.header = header_;
-  pub_.publish(cloud_msg);
+  // sensor_msgs::PointCloud2 cloud_msg;
+  // pcl::toROSMsg(*input_cloud_, cloud_msg);
+  // cloud_msg.header = header_;
+  // pub_.publish(cloud_msg);
   cropBox(translation_[0], translation_[1], translation_[2],
           max_distance_update_);
 
   // sensor_msgs::PointCloud2 cloud_msg;
-  pcl::toROSMsg(*input_cloud_, cloud_msg);
-  cloud_msg.header = header_;
-  pub_.publish(cloud_msg);
+  // pcl::toROSMsg(*input_cloud_, cloud_msg);
+  // cloud_msg.header = header_;
+  // pub_.publish(cloud_msg);
 
   removeGroundPlane();
 
-  pcl::toROSMsg(*input_cloud_, cloud_msg);
-  cloud_msg.header = header_;
-  pub_.publish(cloud_msg);
+  // pcl::toROSMsg(*input_cloud_, cloud_msg);
+  // cloud_msg.header = header_;
+  // pub_.publish(cloud_msg);
   // filterVoxelGrid();
 
-  pcl::toROSMsg(*input_cloud_, cloud_msg);
-  cloud_msg.header = header_;
-  pub_.publish(cloud_msg);
+  // pcl::toROSMsg(*input_cloud_, cloud_msg);
+  // cloud_msg.header = header_;
+  // pub_.publish(cloud_msg);
   bool triangle_found;
   triangle_found = findPolygonPlane();
 
   if (triangle_found) {
     publishTrackArray();
+    sensor_msgs::PointCloud2 cloud_msg;
+    pcl::toROSMsg(*triangle_publish_, cloud_msg);
+    cloud_msg.header = header_;
+    pub_.publish(cloud_msg);
   }
 
   auto end = std::chrono::system_clock::now();
@@ -165,6 +178,8 @@ bool PolygonTracker::findPolygonPlane() {
   pcl::PointIndices::Ptr inliers(new pcl::PointIndices);
   pcl::PointCloud<pcl::PointXYZI>::Ptr triangle_candidate(
       new pcl::PointCloud<pcl::PointXYZI>);
+  pcl::PointCloud<pcl::PointXYZI>::Ptr triangle_candidate_final(
+      new pcl::PointCloud<pcl::PointXYZI>);
   seg.setOptimizeCoefficients(true);
   seg.setModelType(pcl::SACMODEL_PERPENDICULAR_PLANE);
   seg.setMethodType(pcl::SAC_RANSAC);
@@ -176,10 +191,10 @@ bool PolygonTracker::findPolygonPlane() {
   seg.setAxis(plane_normal);
   seg.setEpsAngle(0.2); // 5°
   seg.setInputCloud(input_cloud_);
-  sensor_msgs::PointCloud2 cloud_msg;
-  pcl::toROSMsg(*input_cloud_, cloud_msg);
-  cloud_msg.header = header_;
-  pub_.publish(cloud_msg);
+  // sensor_msgs::PointCloud2 cloud_msg;
+  // pcl::toROSMsg(*input_cloud_, cloud_msg);
+  // cloud_msg.header = header_;
+  // pub_.publish(cloud_msg);
 
   double triangle_fit;
   double min_triangle_fit = 1e10;
@@ -232,21 +247,28 @@ bool PolygonTracker::findPolygonPlane() {
       // ec.setInputCloud(cloud_filtered);
       // ec.extract(cluster_indices);
 
-      sensor_msgs::PointCloud2 cloud_msg;
-      pcl::toROSMsg(*triangle_candidate, cloud_msg);
-      cloud_msg.header = header_;
-      pub_.publish(cloud_msg);
-
+      // sensor_msgs::PointCloud2 cloud_msg;
+      // pcl::toROSMsg(*triangle_candidate, cloud_msg);
+      // cloud_msg.header = header_;
+      // pub_.publish(cloud_msg);
+      // triangle_publish_.reset(new pcl::PointCloud<pcl::PointXYZI>);
+      // triangle_publish_candidate_.reset(new pcl::PointCloud<pcl::PointXYZI>);
       triangle_fit = fitTriangle(*inliers, triangle_candidate, angle_axis,
                                  translation, 0.8);
 
       if (triangle_fit >= 0.0 && triangle_fit < 0.02) {
         triangle_candidates_found += 1;
         if (triangle_fit < min_triangle_fit) {
+          // sensor_msgs::PointCloud2 cloud_msg;
+          // pcl::toROSMsg(*triangle_candidate, cloud_msg);
+          // cloud_msg.header = header_;
+          // pub_.publish(cloud_msg);
+          *triangle_publish_ = *triangle_publish_candidate_;
           angle_axis_candidate = angle_axis;
           translation_candidate = translation;
           min_triangle_fit = triangle_fit;
           triangle_found = true;
+          // *triangle_publish_candidate_ = *triangle_publish_;
           std::cout << triangle_fit << "\n";
 
           // extract.setNegative(false);
@@ -279,6 +301,10 @@ bool PolygonTracker::findPolygonPlane() {
     translation_ = translation_candidate;
     setTF2Transform(angle_axis_, translation_);
     broadcastEstimatedTransform();
+    // sensor_msgs::PointCloud2 cloud_msg;
+    // pcl::toROSMsg(*triangle_publish_candidate_, cloud_msg);
+    // cloud_msg.header = header_;
+    // pub_.publish(cloud_msg);
     return true;
   } else {
     std::cout << "TRIANGLE NOT FOUND.............................\n";
@@ -470,11 +496,11 @@ double PolygonTracker::fitTriangle(pcl::PointIndices &indices,
       boost::shared_ptr<pcl::PointIndices>(new pcl::PointIndices(indices)));
   extract.setNegative(false);
   extract.filter(*triangle_candidate);
-  sensor_msgs::PointCloud2 cloud_msg;
+  // sensor_msgs::PointCloud2 cloud_msg;
 
-  pcl::toROSMsg(*triangle_candidate, cloud_msg);
-  cloud_msg.header = header_;
-  pub_.publish(cloud_msg);
+  // pcl::toROSMsg(*triangle_candidate, cloud_msg);
+  // cloud_msg.header = header_;
+  // pub_.publish(cloud_msg);
 
   pcl::ModelCoefficients::Ptr coefficients(new pcl::ModelCoefficients);
   pcl::PointIndices::Ptr inliers(new pcl::PointIndices);
@@ -494,6 +520,13 @@ double PolygonTracker::fitTriangle(pcl::PointIndices &indices,
   if (inliers_percentage < required_inlier_percentage) {
     return -1;
   }
+  extract.setInputCloud(triangle_candidate);
+  extract.setIndices(inliers);
+  extract.setNegative(false);
+  extract.filter(*triangle_publish_candidate_);
+  // pcl::toROSMsg(*triangle_publish_candidate_, cloud_msg);
+  // cloud_msg.header = header_;
+  // pub_.publish(cloud_msg);
   // std::cerr << "PointCloud after segmentation has: " <<
   // inliers->indices.size()
   //           << " inliers."
@@ -1079,6 +1112,17 @@ void PolygonTracker::publishTrackArray() {
   track_array.tracks.resize(1);
   track_array.header = header_;
 
+  if (azimuth_timestamp_compensation_) {
+    double timestamp = header_.stamp.sec + 1e-9 * header_.stamp.nsec;
+    double azimuth = atan2(translation_[1], translation_[0]);
+    if (azimuth < 0.0) {
+      azimuth = azimuth + 2 * M_PI;
+    }
+    timestamp = timestamp + time_scale_ * fmod(cut_angle_ - azimuth, 2 * M_PI);
+    header_.stamp.sec = floor(timestamp);
+    header_.stamp.nsec = floor((timestamp - header_.stamp.sec) * 1e9);
+  }
+
   for (size_t i = 0; i < 1; i++) {
     track_array.tracks[i].pos.x = translation_[0];
     track_array.tracks[i].pos.y = translation_[1];
@@ -1088,4 +1132,3 @@ void PolygonTracker::publishTrackArray() {
   }
   track3_pub_.publish(track_array);
 }
-

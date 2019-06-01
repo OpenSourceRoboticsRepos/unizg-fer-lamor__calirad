@@ -1,0 +1,11 @@
+to launch filtering node:
+ rosrun track_msgs track_filtering_node.py 
+
+to launch tag to track3
+   rosrun track_msgs april_detections_to_track3_array_node.py
+
+to launch filltered tracks to track3 :
+
+rosrun track_msgs radar_tracks_to_track3.py 
+
+

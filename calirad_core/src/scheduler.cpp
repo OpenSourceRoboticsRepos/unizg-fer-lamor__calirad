@@ -23,12 +23,19 @@
 using namespace calirad;
 
 Scheduler::Scheduler(ros::NodeHandle nh, std::string subscribed_topic_sensor1,
-                     std::string subscribed_topic_sensor2) {
+                     std::string subscribed_topic_sensor2,
+                     std::string callback_name) {
   s1_to_s2_transform_.setIdentity();
   nh_ = nh;
 
   nh_.param("calibration_update_time", calibration_update_time_, double(10.0));
-  setTimerDuration(ros::Duration(calibration_update_time_));
+  if (callback_name == "radarTimerCallback") {
+    timer_ = nh_.createTimer(ros::Duration(calibration_update_time_),
+                             &Scheduler::radarTimerCallback, this);
+  } else {
+    timer_ = nh_.createTimer(ros::Duration(calibration_update_time_),
+                             &Scheduler::timerCallback, this);
+  }
 
   nh_.param("publish_tf", publish_tf_, bool(true));
 
@@ -42,12 +49,12 @@ Scheduler::Scheduler(ros::NodeHandle nh, std::string subscribed_topic_sensor1,
 
   double segment_timeout_sensor1, segment_timeout_sensor2,
       segment_max_duration_sensor1, segment_max_duration_sensor2;
-  nh_.param("segment_timeout_sensor1", segment_timeout_sensor1, double(0.3));
-  nh_.param("segment_timeout_sensor2", segment_timeout_sensor2, double(0.3));
+  nh_.param("segment_timeout_sensor1", segment_timeout_sensor1, double(1));
+  nh_.param("segment_timeout_sensor2", segment_timeout_sensor2, double(1));
   nh_.param("segment_max_duration_sensor1", segment_max_duration_sensor1,
-            double(60));
+            double(5));
   nh_.param("segment_max_duration_sensor2", segment_max_duration_sensor2,
-            double(60));
+            double(5));
   log_sensor1_ = std::make_shared<TrackLog>(subscribed_topic_sensor1,
                                             segment_timeout_sensor1,
                                             segment_max_duration_sensor1);
@@ -121,8 +128,57 @@ void Scheduler::timerCallback(const ros::TimerEvent &event) {
     time_delay_ = time_delay_optimization.getTimeDelay();
     initial_time_delay_ = matched_segments_->getInitialTimeDelay();
     total_time_delay_ = time_delay_ + initial_time_delay_;
-    std::cout << "\nEstimated time delay:\n" << std::setprecision(20)
-              << total_time_delay_ << "\n\n";
+    std::cout << "\nEstimated time delay:\n"
+              << std::setprecision(20) << total_time_delay_ << "\n\n";
+    ExtrinsicCalibration extrinsic_calibration(matched_segments_);
+    extrinsic_calibration.solveSVD();
+    extrinsic_calibration.getTranslation(&translation_);
+    extrinsic_calibration.getAngleAxis(&angle_axis_);
+    extrinsic_calibration.getAngleAxisEigen(&angle_axis_eigen_);
+    setTF2Transform();
+
+    nh_.setParam("time_delay", total_time_delay_);
+    nh_.setParam("translation", translation_);
+    nh_.setParam("angle_axis", angle_axis_);
+  }
+  if (publish_tf_) {
+    broadcastEstimatedTransform();
+  }
+};
+void Scheduler::radarTimerCallback(const ros::TimerEvent &event) {
+
+  if (initial_time_delay_set_) {
+    matched_segments_->setInitialTimeDelay(initial_time_delay_);
+  } else {
+    double arrival_time_diff = log_sensor2_->getLastFrameArrivalTime() -
+                               log_sensor1_->getLastFrameArrivalTime();
+    double timestamp_diff = log_sensor2_->getLastFrameTimestamp() -
+                            log_sensor1_->getLastFrameTimestamp();
+    matched_segments_->setInitialTimeDelay(timestamp_diff - arrival_time_diff);
+  }
+
+  int last_number_of_interpolated_matches =
+      matched_segments_->interpolated_matches_.size();
+  matched_segments_->clearMatches();
+  matched_segments_->simpleGPMatching();
+  matched_segments_->interpolateMatchesGP();
+  int number_of_interpolated_matches =
+      matched_segments_->interpolated_matches_.size();
+
+  if (number_of_interpolated_matches &&
+      last_number_of_interpolated_matches != number_of_interpolated_matches) {
+        
+    // TimeDelayOpt time_delay_optimization(matched_segments_);
+    // time_delay_optimization.setBounds(time_delay_lower_bound_,
+    //                                   time_delay_upper_bound_);
+    // time_delay_optimization.setInitialTimeDelay(time_delay_);
+    // time_delay_optimization.addCorrespondence();
+    // time_delay_optimization.solve();
+    // time_delay_ = time_delay_optimization.getTimeDelay();
+    initial_time_delay_ = matched_segments_->getInitialTimeDelay();
+    total_time_delay_ = time_delay_ + initial_time_delay_;
+    std::cout << "\nEstimated time delay:\n"
+              << std::setprecision(20) << total_time_delay_ << "\n\n";
     ExtrinsicCalibration extrinsic_calibration(matched_segments_);
     extrinsic_calibration.solveSVD();
     extrinsic_calibration.getTranslation(&translation_);

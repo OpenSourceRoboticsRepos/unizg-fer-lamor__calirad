@@ -47,12 +47,13 @@ Finally, it exports the resut of calibration through tf2::Transform.
 class Scheduler {
 public:
   Scheduler(ros::NodeHandle nh, std::string subscribed_topic_sensor1,
-            std::string subscribed_topic_sensor2);
+            std::string subscribed_topic_sensor2, std::string callback_name);
   void setTimerDuration(ros::Duration duration);
   void broadcastEstimatedTransform();
 
 private:
   void timerCallback(const ros::TimerEvent &event);
+  void radarTimerCallback(const ros::TimerEvent &event);
   void setTF2Transform();
   double time_delay_;
   double initial_time_delay_;

@@ -31,7 +31,7 @@ int main(int argc, char *argv[]) {
   ros::NodeHandle nh(""), nh_param("~");
 
   calirad::Scheduler scheduler(nh_param, "track3_array_sensor1",
-                               "track3_array_sensor2");
+                               "track3_array_sensor2","timerCallback");
   ros::spin();
   ros::waitForShutdown();
 }

@@ -11,7 +11,7 @@ def callback(detection_msg):
     # rospy.loginfo(rospy.get_caller_id() + "I heard %s", data.data)
     track_array = Track3Array()
     track_array.header = detection_msg.header
-    print(track_array.header.stamp)
+    #print(track_array.header.stamp)
     if (len(detection_msg.detections) == 0):
         return
     for i in range(0,len(detection_msg.detections)):

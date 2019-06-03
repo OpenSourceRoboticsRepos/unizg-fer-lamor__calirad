@@ -50,8 +50,15 @@ void ExtrinsicCalibration::solveSVD() {
   int correspondence_number = matched_segments_->interpolated_matches_.size();
   Eigen::Vector3d center_sensor1(0, 0, 0), center_sensor2(0, 0, 0);
   Eigen::MatrixXd state_sensor1, state_sensor2;
+  std::vector<float> extras_sensor1, extras_sensor2;
 
   for (int i = 0; i < correspondence_number; ++i) {
+    matched_segments_->interpolated_matches_[i].getExtras(extras_sensor1,
+                                                          extras_sensor2);
+    if (extras_sensor1.size() > 0) {
+      std::cout << "Amplitude:    " << extras_sensor1[0] << std::endl;
+    }
+    
     matched_segments_->interpolated_matches_[i].getStates(&state_sensor1,
                                                           &state_sensor2);
     center_sensor1 += state_sensor1.block(0, 0, 3, 1);
@@ -174,7 +181,6 @@ bool AnalyticalTimeDelayCostFunction::Evaluate(const double *const *time_delay,
   }
   return true;
 };
-
 
 NonLinRotationOpt::NonLinRotationOpt() {
   roll_ = 0.0;

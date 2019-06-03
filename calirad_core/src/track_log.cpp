@@ -39,6 +39,7 @@ TrackData::TrackData(const track_msgs::Track3 &track) {
   acc_[2] = track.acc.z;
   id_ = track.id;
   status_ = track.status;
+  extras_ = track.extras;
 };
 TrackData::TrackData(const track_msgs::Track3 &track, const double frame_time) {
   pos_[0] = track.pos.x;
@@ -53,11 +54,13 @@ TrackData::TrackData(const track_msgs::Track3 &track, const double frame_time) {
   id_ = track.id;
   status_ = track.status;
   time_ = frame_time;
+  extras_ = track.extras;
 };
 
 Eigen::Vector3d TrackData::getPos() const { return pos_; }
 Eigen::Vector3d TrackData::getVel() const { return vel_; }
 Eigen::Vector3d TrackData::getAcc() const { return acc_; }
+void TrackData::getTrackExtras(std::vector<float> &extras) { extras = extras_; }
 double TrackData::getTime() const { return time_; }
 int TrackData::getStatus() const { return status_; }
 int TrackData::getId() const { return id_; }
@@ -357,6 +360,9 @@ std::pair<int, int> Segment::getFrameTrackIndex(int frame_track_index) const {
 
 int Segment::getSegmentLength() const { return track_data_ptr_.size(); }
 int Segment::getId() const { return id_; };
+void Segment::getExtras(const int index, std::vector<float> &extras) {
+  extras = extras_[index];
+}
 
 void Segment::GPRegression() {
   // auto start = std::chrono::high_resolution_clock::now();
@@ -367,9 +373,11 @@ void Segment::GPRegression() {
 
   gp_regression_.setN(segment_length);
   int wrong_detection = 0;
+  extras_.resize(segment_length);
   for (size_t i = 0; i < segment_length; i++) {
     frame_time = track_data_ptr_[i]->getTime();
     measurement = track_data_ptr_[i]->getPos();
+    track_data_ptr_[i]->getTrackExtras(extras_[i]);
     gp_regression_.addMeasurement(measurement, frame_time);
   }
 

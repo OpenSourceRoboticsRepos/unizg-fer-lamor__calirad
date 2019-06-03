@@ -47,6 +47,7 @@ public:
   Eigen::Vector3d getPos() const;
   Eigen::Vector3d getVel() const;
   Eigen::Vector3d getAcc() const;
+  void getTrackExtras( std::vector<float> &extras );
   double getTime() const;
   int getStatus() const;
   int getId() const;
@@ -61,6 +62,7 @@ private:
   Eigen::Vector3d pos_;
   Eigen::Vector3d vel_;
   Eigen::Vector3d acc_;
+  std::vector<float> extras_;
   double time_;
   int status_;
   int id_;
@@ -102,6 +104,7 @@ public:
   double getMeasurementTime(const int index);
   std::pair<int, int> getFrameTrackIndex(int frame_track_index) const;
   int getSegmentLength() const;
+  void getExtras(const int index, std::vector<float> &extras );
   int getId() const;
   void GPRegression();
   esgpr::GPReg<esgpr::ConstAcc3> gp_regression_;
@@ -111,6 +114,7 @@ private:
   double end_time_;
   std::vector<std::pair<int, int>> frame_track_index_;
   std::vector<std::shared_ptr<TrackData>> track_data_ptr_;
+  std::vector<std::vector<float>> extras_;
   int length_;
   int id_;
   bool is_active_;

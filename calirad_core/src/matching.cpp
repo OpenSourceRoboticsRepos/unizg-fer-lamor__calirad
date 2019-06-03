@@ -45,6 +45,18 @@ void InterpolatedElement::getStates(Eigen::MatrixXd *state_sensor1,
   *state_sensor1 = state_sensor1_;
   *state_sensor2 = state_sensor2_;
 };
+
+void InterpolatedElement::setExtras(std::vector<float> &extras_sensor1, std::vector<float> &extras_sensor2){
+  extras_sensor1_ = extras_sensor1; 
+  extras_sensor2_ = extras_sensor2;
+}
+
+void InterpolatedElement::getExtras(std::vector<float> &extras_sensor1, std::vector<float> &extras_sensor2){
+  extras_sensor1 = extras_sensor1_; 
+  extras_sensor2 = extras_sensor2_;
+}
+
+
 void InterpolatedElement::getPositions(Eigen::Vector3d *position_sensor1,
                                        Eigen::Vector3d *position_sensor2) {
   *position_sensor1 = state_sensor1_.block<3, 1>(0, 0);
@@ -372,10 +384,15 @@ void MatchedSegments::interpolateMatchesGP() {
           current_time_sensor1 <= next_time_sensor2) {
         seg_sensor1->gp_regression_.getPosteriorState(
             &state_sensor1, seg_element_index_sensor1);
+        // seg_sensor1->extras_[]
         seg_sensor2->gp_regression_.interpolate(
             &state_sensor2, current_time_sensor1 + total_time_delay_,
             seg_element_index_sensor2, (seg_element_index_sensor2 + 1));
         InterpolatedElement interpolated_element(state_sensor1, state_sensor2);
+        std::vector<float> extras_sensor1,extras_sensor2;
+        seg_sensor1->getExtras(seg_element_index_sensor1, extras_sensor1);
+        seg_sensor2->getExtras(seg_element_index_sensor2, extras_sensor2);
+        interpolated_element.setExtras(extras_sensor1,extras_sensor2);
         interpolated_matches_.push_back(interpolated_element);
         try {
           seg_element_index_sensor1++;

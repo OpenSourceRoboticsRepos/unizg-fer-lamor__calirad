@@ -12,7 +12,7 @@ import message_filters
 from visualization_msgs.msg import Marker
 from std_msgs.msg import Empty
 from apriltags2_ros.msg import AprilTagDetectionArray
-from test.msg import dat
+#from test.msg import dat
 
 
 class Track_Filtering:
@@ -30,7 +30,7 @@ class Track_Filtering:
                 
                     #if(abs(self.z_camera_position-self.x_track_position) <1 and abs(-self.x_camera_position-self.y_track_position) <1 and self.z_camera_position!=0 and self.x_track_position!=0 and self.x_camera_position!=0 and self.y_track_position!=0):
                     if(np.linalg.norm([self.z_camera_position-self.x_track_position,-self.x_camera_position-self.y_track_position]) <1.5 and self.z_camera_position!=0 and self.x_track_position!=0 and self.x_camera_position!=0 and self.y_track_position!=0):
-
+			track.id = 0
                         radar_track.append(track)
 
 

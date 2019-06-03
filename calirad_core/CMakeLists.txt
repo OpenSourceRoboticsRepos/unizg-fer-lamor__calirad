@@ -245,3 +245,12 @@ target_link_libraries(track_calibration_node
   ${catkin_LIBRARIES}
   scheduler
 )
+
+add_executable(radar_calibration_node
+  src/radar_calibration_node.cpp
+)
+add_dependencies(radar_calibration_node ${${PROJECT_NAME}_EXPORTED_TARGETS} ${catkin_EXPORTED_TARGETS})
+target_link_libraries(radar_calibration_node
+  ${catkin_LIBRARIES}
+  scheduler
+)

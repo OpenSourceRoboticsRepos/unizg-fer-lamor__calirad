@@ -67,11 +67,15 @@ public:
                     Eigen::Vector3d *position_sensor2);
   double getVelocityNormResidual();
   double getVelocityNormJacobian();
+  void setExtras(std::vector<float> &extras_sensor1, std::vector<float> &extras_sensor2);
+  void getExtras(std::vector<float> &extras_sensor1, std::vector<float> &extras_sensor2);
   // Eigen::MatrixXd getVelocityResidual();
 
 private:
   Eigen::MatrixXd state_sensor1_;
   Eigen::MatrixXd state_sensor2_;
+  std::vector<float> extras_sensor1_;
+  std::vector<float> extras_sensor2_;
 };
 
 class PairedSegments {

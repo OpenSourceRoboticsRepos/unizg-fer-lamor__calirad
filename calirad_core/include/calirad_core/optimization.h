@@ -96,9 +96,10 @@ private:
         matched_segments_->interpolateMatchesGP();
       }
 
+      
       for (size_t i = 0; i < matched_segments_->interpolated_matches_.size();
            i++) {
-
+        
         residual[i] = matched_segments_->interpolated_matches_[i]
                           .getVelocityNormResidual();
       }
@@ -122,7 +123,6 @@ public:
 private:
   std::shared_ptr<MatchedSegments> matched_segments_;
 };
-
 
 class NonLinRotationOpt {
 public:
@@ -246,7 +246,6 @@ private:
     const Eigen::Vector3d point_sensor2_;
   };
 };
-
 
 } // namespace calirad
 

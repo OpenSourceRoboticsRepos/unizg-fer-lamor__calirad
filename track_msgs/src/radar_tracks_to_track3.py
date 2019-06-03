@@ -11,6 +11,11 @@ pub = rospy.Publisher('track3_array_radar', Track3Array, queue_size=10)
 
 def callback(radarTracks):
     global pub
+
+    
+    if (len(radarTracks.tracks) == 0):
+	return
+
     # rospy.loginfo(rospy.get_caller_id() + "I heard %s", data.data)
     track_array = Track3Array()
     track_array.header = radarTracks.header
@@ -21,6 +26,7 @@ def callback(radarTracks):
     track.pos.z = 0
     track.id = radarTracks.tracks[0].id
     track.status =1
+    track.extras.append(radarTracks.tracks[0].amplitude)
     track_array.tracks.append(track)
     pub.publish(track_array)
 

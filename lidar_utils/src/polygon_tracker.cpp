@@ -13,8 +13,8 @@ PolygonTracker::PolygonTracker(ros::NodeHandle nh, ros::NodeHandle nh_params,
   polygon_max_speed_ = 2.0;
   timeout_ = 0.5;
   tracker_active_ = false;
-  pub_ = nh_.advertise<sensor_msgs::PointCloud2>("polygon_points", 10);
-  track3_pub_ = nh_.advertise<track_msgs::Track3Array>("track3_array", 1000);
+  pub_ = nh_.advertise<sensor_msgs::PointCloud2>("velodyne/polygon_points", 10);
+  track3_pub_ = nh_.advertise<track_msgs::Track3Array>("velodyne/track3_array", 1000);
   max_distance_ = 3;
   max_distance_update_ = 1;
   lidar_beams = 32;

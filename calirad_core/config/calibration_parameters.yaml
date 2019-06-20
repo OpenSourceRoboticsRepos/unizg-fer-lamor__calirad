@@ -9,10 +9,10 @@ initial_time_delay:             0                 # default: 0
 publish_tf:        true                           # default: true
 #
 #GP regression parameters
-segment_timeout_sensor1:        0.5               # default: 0.3
-segment_timeout_sensor2:        0.5              # default: 0.3
-segment_max_duration_sensor1:   30                # default: 60
-segment_max_duration_sensor2:   30                # default: 60
+segment_timeout_sensor1:        0.3               # default: 0.3
+segment_timeout_sensor2:        0.1             # default: 0.3
+segment_max_duration_sensor1:   57                # default: 60
+segment_max_duration_sensor2:   57                # default: 60
 # Matrices can be set as a list of size: 1, N, NxN. If the list size is 1, Identity matrix is assumed; Size N sets creates diagonal matrix, will the NxN specifies the full matrix. Wrong size will initialize the default value and report the error.
 Q_c_sensor1:  [1]                             # default: [1,0,0,0,1,0,0,0,1]
 R_k_sensor1:  [0.001]                             # default: [1,0,0,0,1,0,0,0,1]

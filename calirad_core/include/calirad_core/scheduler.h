@@ -25,9 +25,16 @@
 #include "calirad_core/optimization.h"
 #include "calirad_core/track_log.h"
 #include "ros/ros.h"
+#include <boost/filesystem.hpp>
+#include <chrono>
+#include <ctime>
+namespace fs = boost::filesystem;
 #include <fstream>
 #include <geometry_msgs/TransformStamped.h>
+#include <iomanip>
+#include <iostream>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <tf2/LinearMath/Transform.h>
 
@@ -73,6 +80,7 @@ private:
   std::vector<double> translation_;
   std::vector<double> angle_axis_;
   Eigen::AngleAxis<double> angle_axis_eigen_;
+  std::ofstream output_file_;
 };
 } // namespace calirad
 

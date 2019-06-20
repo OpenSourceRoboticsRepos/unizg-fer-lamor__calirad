@@ -277,7 +277,8 @@ void TrackLog::updateSegments(TrackFrame &track_frame, int frame_index) {
     try {
       active_segments_.at(track_id).linkTrackData(current_track);
     } catch (std::out_of_range &ex) {
-      std::cout << "New segment initiated in updateSegments()." << std::endl;
+      std::cout << "New segment initiated in updateSegments()."
+                << " " << sensor_name_ << " " << std::endl;
       Segment new_segment(current_track);
       active_segments_.insert({track_id, new_segment});
     }

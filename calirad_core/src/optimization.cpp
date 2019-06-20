@@ -130,6 +130,19 @@ void TimeDelayOpt::setBounds(double &lower_bound, double &upper_bound) {
   upper_bound_ = upper_bound;
 }
 
+void TimeDelayOpt::setOptimizationParameters(double function_tolerance,
+                                             double gradient_tolerance,
+                                             double parameter_tolerance) {
+  std::cout << options_.function_tolerance << "," << options_.gradient_tolerance
+            << "," << options_.parameter_tolerance << "\n";
+  options_.minimizer_progress_to_stdout = false;
+  options_.function_tolerance = function_tolerance;
+  options_.gradient_tolerance = gradient_tolerance;
+  options_.parameter_tolerance = parameter_tolerance;
+  std::cout << options_.function_tolerance << "," << options_.gradient_tolerance
+            << "," << options_.parameter_tolerance << "\n";
+}
+
 void TimeDelayOpt::addCorrespondence() {
   auto number_of_correspondences =
       matched_segments_->interpolated_matches_.size();
@@ -144,6 +157,8 @@ void TimeDelayOpt::solve() {
 }
 
 double TimeDelayOpt::getTimeDelay() { return time_delay_analytical_; }
+
+double TimeDelayOpt::getFinalCost() { return summary_.final_cost; }
 
 AnalyticalTimeDelayCostFunction::AnalyticalTimeDelayCostFunction(
     std::shared_ptr<MatchedSegments> matched_segments)

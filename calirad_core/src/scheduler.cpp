@@ -84,6 +84,31 @@ Scheduler::Scheduler(ros::NodeHandle nh, std::string subscribed_topic_sensor1,
       std::make_shared<MatchedSegments>(log_sensor1_, log_sensor2_);
   matched_segments_->setTimeDelayBounds(time_delay_lower_bound_,
                                         time_delay_upper_bound_);
+
+  std::vector<std::string> v;
+  fs::path p("User");
+  if (exists(p) && is_directory(p))
+    for (auto i = fs::directory_iterator(p); i != fs::directory_iterator(); ++i)
+      if (is_directory(i->path()))
+        v.push_back(i->path().filename().string());
+  for (auto &s : v)
+    std::cout << s << '\n';
+  std::cout << "=========\n";
+  sort(v.begin(), v.end());
+  for (auto &s : v)
+    std::cout << s << '\n';
+
+  auto t = std::time(nullptr);
+  auto tm = *std::localtime(&t);
+  std::ostringstream oss;
+  oss << std::put_time(&tm, "%d-%m-%Y-%H-%M-%S");
+  auto str = oss.str();
+
+  output_file_.open("output_results.txt", std::ios::app);
+  // std::cout << "output_results" + str + ".txt" << std::endl;
+  output_file_ << "0,0,0,0,0,0,0\n";
+  output_file_.close();
+  // output_file_.close();
 };
 
 void Scheduler::setTimerDuration(ros::Duration duration) {
@@ -117,19 +142,32 @@ void Scheduler::timerCallback(const ros::TimerEvent &event) {
                                       time_delay_upper_bound_);
     time_delay_optimization.setInitialTimeDelay(time_delay_);
     time_delay_optimization.addCorrespondence();
+    time_delay_optimization.setOptimizationParameters(1e-15,1e-15,1e-15);
     time_delay_optimization.solve();
+
+    double final_cost = time_delay_optimization.getFinalCost();
     time_delay_ = time_delay_optimization.getTimeDelay();
     initial_time_delay_ = matched_segments_->getInitialTimeDelay();
     total_time_delay_ = time_delay_ + initial_time_delay_;
-    std::cout << "\nEstimated time delay:\n" << std::setprecision(20)
-              << total_time_delay_ << "\n\n";
+    std::cout << "\nEstimated time delay:\n"
+              << std::setprecision(20) << total_time_delay_ << "\n\n";
     ExtrinsicCalibration extrinsic_calibration(matched_segments_);
     extrinsic_calibration.solveSVD();
     extrinsic_calibration.getTranslation(&translation_);
     extrinsic_calibration.getAngleAxis(&angle_axis_);
     extrinsic_calibration.getAngleAxisEigen(&angle_axis_eigen_);
     setTF2Transform();
+    output_file_.open("output_results.txt", std::ios::app);
 
+    output_file_ << std::setprecision(15) << total_time_delay_ << ","
+                 << initial_time_delay_ << "," << time_delay_ << ","
+                 << translation_[0] << "," << translation_[1] << ","
+                 << translation_[2] << "," << angle_axis_[0] << ","
+                 << angle_axis_[1] << "," << angle_axis_[2] << ","
+                 << number_of_interpolated_matches << ","
+                 << matched_segments_->segment_pair_list_.size() << ","
+                 << final_cost << "\n";
+    output_file_.close();
     nh_.setParam("time_delay", total_time_delay_);
     nh_.setParam("translation", translation_);
     nh_.setParam("angle_axis", angle_axis_);

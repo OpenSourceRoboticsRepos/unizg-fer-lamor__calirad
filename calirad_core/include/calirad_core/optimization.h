@@ -67,9 +67,13 @@ public:
   TimeDelayOpt(std::shared_ptr<MatchedSegments> matched_segments);
   void setInitialTimeDelay(const double &initial_time_delay);
   void setBounds(double &lower_bound, double &upper_bound);
+  void setOptimizationParameters(double function_tolerance,
+                                 double gradient_tolerance,
+                                 double parameter_tolerance);
   void addCorrespondence();
   void solve();
   double getTimeDelay();
+  double getFinalCost();
 
 private:
   ceres::Problem problem_;

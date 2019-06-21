@@ -21,13 +21,14 @@ def callback(detection_msg):
         track.pos.z = detection_msg.detections[i].pose.pose.pose.position.z
         track.id = i
         track.status = 1
+        track.extras.append(0)
         track_array.tracks.append(track)
     pub.publish(track_array)
 
 
 def listener():
 
-    rospy.Subscriber("tag_detections", AprilTagDetectionArray, callback)
+    rospy.Subscriber("tag", AprilTagDetectionArray, callback)
 
     # spin() simply keeps python from exiting until this node is stopped
     rospy.spin()

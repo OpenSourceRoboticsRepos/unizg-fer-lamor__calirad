@@ -119,6 +119,8 @@ public:
   void setTimeDelay(const double &time_delay);
   void setTimeDelayBounds(const double &lower, const double &upper);
   void setInitialTimeDelay(const double &initial_time_delay);
+  void setExcludeOutliers(bool exclude_outliers);
+  bool getExcludeOutliers();
   std::vector<MatchElement> matches_;
   std::vector<InterpolatedElement> interpolated_matches_;
   std::vector<PairedSegments> segment_pair_list_;
@@ -139,6 +141,7 @@ private:
   double time_delay_upper_bound_;
   std::shared_ptr<TrackLog> log_sensor1_;
   std::shared_ptr<TrackLog> log_sensor2_;
+  bool exclude_outliers_;
 };
 
 } // namespace calirad

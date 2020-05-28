@@ -67,6 +67,7 @@ double InterpolatedElement::getVelocityNormJacobian() {
 MatchedSegments::MatchedSegments() {
   time_delay_ = 0.0;
   initial_time_delay_ = 0.0;
+  exclude_outliers_ = false;
 };
 
 MatchedSegments::MatchedSegments(std::shared_ptr<TrackLog> log_sensor1,
@@ -75,7 +76,13 @@ MatchedSegments::MatchedSegments(std::shared_ptr<TrackLog> log_sensor1,
   initial_time_delay_ = 0.0;
   log_sensor1_ = log_sensor1;
   log_sensor2_ = log_sensor2;
+  exclude_outliers_ = false;
 }
+
+void MatchedSegments::setExcludeOutliers(bool exclude_outliers) {
+  exclude_outliers_ = exclude_outliers;
+};
+bool MatchedSegments::getExcludeOutliers() { return exclude_outliers_; };
 
 void MatchedSegments::setInitialTimeDelay(const double &initial_time_delay) {
   initial_time_delay_ = initial_time_delay;

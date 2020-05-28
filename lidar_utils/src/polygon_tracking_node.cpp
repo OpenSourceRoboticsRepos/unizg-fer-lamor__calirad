@@ -19,7 +19,6 @@
  */
 
 #include "lidar_utils/polygon_tracker.h"
-// #include <memory>
 #include <ros/ros.h>
 #include <string>
 
@@ -29,7 +28,7 @@ int main(int argc, char *argv[]) {
 
   ros::NodeHandle nh(""), nh_param("~");
 
-  calirad::PolygonTracker polygon_tracker(nh, nh_param, "velodyne_points");
+  calirad::PolygonTracker polygon_tracker(nh, nh_param, "pointcloud_topic");
   ros::spin();
   ros::waitForShutdown();
 }

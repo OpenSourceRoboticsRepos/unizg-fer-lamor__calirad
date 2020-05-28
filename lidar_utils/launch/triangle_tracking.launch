@@ -1,0 +1,26 @@
+<launch>
+  <arg name="launch_prefix" default="" /> <!-- set to value="gdbserver localhost:10000" for remote debugging -->
+  <arg name="node_namespace" default="triangle_tracking" />
+  
+  <!-- Set parameters -->
+  <rosparam command="load" file="$(find lidar_utils)/config/triangle.yaml" ns="$(arg node_namespace)" />
+
+  <!--Tracking node-->
+  <node pkg="lidar_utils" type="polygon_tracking_node" name="triangle_tracking_node" ns="$(arg node_namespace)" clear_params="false"  output="screen" launch-prefix="$(arg launch_prefix)" >
+  <remap from="polygon/points" to="points"/>
+  <remap from="polygon/track3_array" to="track3_array"/>
+  <remap from="pointcloud_topic" to="/velodyne_points"/>
+  </node>
+
+  <!--Necessary tf transforms-->
+  <node pkg="tf2_ros" type="static_transform_publisher" name="earth_to_base_link" args="0 0 0 0 0 0  earth base_link" />
+  <node pkg="tf2_ros" type="static_transform_publisher" name="link_to_velodyne" args="0 0 0 0 0 0  base_link velodyne" />
+  <node pkg="tf2_ros" type="static_transform_publisher" name="link_to_optitrack" args="0 0 0 0 0 0  base_link optitrack" />
+
+  <!--Start the example bag file -->
+  <node pkg="rosbag" type="play" name="bag_file_player" output="screen" args="-d 2 $(find lidar_utils)/../bags/camera_velo_opti_take3_4.bag"/>
+  
+  <!--Start Rviz vizualization-->
+  <node pkg="rviz" type="rviz" name="marker_visualization_rviz" args="-d $(find lidar_utils)/config/example_triangle_tracking.rviz" />
+
+</launch>

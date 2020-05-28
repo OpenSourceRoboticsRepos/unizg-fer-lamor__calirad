@@ -1,3 +1,20 @@
-points_x: [0.0, 0.5, 0.25]
-points_y: [0.0, 0.0, 0.65]
-origin:   [0.25,0.15]
+# Triangle defined by three points in x-y plane [m]
+points_x: [-1.19,  1.19, 0.00]
+points_y: [-0.10, -0.10, 0.40]
+
+# Determines triangle max speed to discard outliers [m/s]
+polygon_max_speed: 2.0
+# Stop tracking and reinitialize tracker after timeout [s]
+timeout: 0.5
+# Crops a box around lidar origin to reduce workspace and speed up initialization [m] 
+max_distance_workspace: 5 
+# Crops a box around last detection to speed up tracking [m]
+max_distance_update: 1 
+
+# Lidar parameters (example Velodyne 32E)
+lidar_beams: 32
+lidar_min_elevation: -0.5494 # [rad]
+lidar_max_elevation: 0.1862  # [rad]
+cut_angle: 3.1416 # [rad]
+sampling_time: 0.1
+azimuth_timestamp_compensation: true

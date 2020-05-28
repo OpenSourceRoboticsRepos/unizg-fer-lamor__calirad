@@ -3,52 +3,62 @@
 using namespace calirad;
 
 PolygonTracker::PolygonTracker(ros::NodeHandle nh, ros::NodeHandle nh_params,
-                               std::string pointcloud_topic) {
+                               std::string pointcloud_topic)
+{
   nh_ = nh;
   nh_params_ = nh_params;
   sub_ = nh_.subscribe(pointcloud_topic, 1, &PolygonTracker::pointCloudCallback,
                        this);
-  LoadPolygonModel();
-  last_update_time_ = -1.0;
-  polygon_max_speed_ = 2.0;
-  timeout_ = 0.5;
+
+  cloud_pub_ = nh_.advertise<sensor_msgs::PointCloud2>("polygon/points", 10);
+  track3_pub_ = nh_.advertise<track_msgs::Track3Array>("polygon/track3_array", 1000);
+
   tracker_active_ = false;
-  pub_ = nh_.advertise<sensor_msgs::PointCloud2>("velodyne/polygon_points", 10);
-  track3_pub_ = nh_.advertise<track_msgs::Track3Array>("velodyne/track3_array", 1000);
-  max_distance_ = 3;
-  max_distance_update_ = 1;
-  lidar_beams = 32;
-  lidar_min_elevation = -31.48 * M_PI / 180.0;
-  lidar_max_elevation = 10.67 * M_PI / 180.0;
-  lidar_vertical_resolution =
-      (lidar_max_elevation - lidar_min_elevation) / (lidar_beams - 1);
+  last_update_time_ = -1.0;
+
+  LoadPolygonModel();
+
+  ros::param::param<double>("polygon_max_speed", polygon_max_speed_, double(2.0));
+  ros::param::param<double>("timeout", timeout_, double(0.5));
+  ros::param::param<double>("max_distance_workspace", max_distance_workspace_, double(3.0));
+  ros::param::param<double>("max_distance_update", max_distance_update_, double(1.0));
+  ros::param::param<int>("lidar_beams", lidar_beams_, int(32));
+  ros::param::param<double>("lidar_min_elevation", lidar_min_elevation_, double(-31.48 * M_PI / 180.0));
+  ros::param::param<double>("lidar_max_elevation", lidar_max_elevation_, double(10.67 * M_PI / 180.0));
+  ros::param::param<double>("cut_angle", cut_angle_, double(3.1416));
+  ros::param::param<double>("sampling_time", sampling_time_, double(0.1));
+  ros::param::param<bool>("azimuth_timestamp_compensation", azimuth_timestamp_compensation_, bool(true));
+
+  lidar_vertical_resolution_ =
+      (lidar_max_elevation_ - lidar_min_elevation_) / (lidar_beams_ - 1);
 
   lidar_to_triangle_transform_.setIdentity();
   pcl::console::setVerbosityLevel(pcl::console::L_ALWAYS);
-  cut_angle_ = 3.1416;
-  if (cut_angle_ < 0.0) {
+
+  if (cut_angle_ < 0.0)
+  {
     cut_angle_ = cut_angle_ + 2 * M_PI;
   }
-  sampling_time_ = 0.1;
+
   time_scale_ = sampling_time_ / (2 * M_PI);
-  azimuth_timestamp_compensation_ = true;
 };
 
-void PolygonTracker::LoadPolygonModel() {
+// Loads triangle points from config file and creates vertices
+void PolygonTracker::LoadPolygonModel()
+{
   std::vector<double> points_x, points_y, origin;
-  nh_params_.getParam("points_x", points_x);
-  nh_params_.getParam("points_y", points_x);
-  nh_params_.getParam("origin", origin);
+  ros::param::param<std::vector<double>>("points_x", points_x);
+  ros::param::param<std::vector<double>>("points_y", points_x);
 
-  if (points_x.size() == 0) {
+  if (points_x.size() == 0)
+  {
     points_x = {-0.19, 0.19, 0.0};
   }
-  if (points_y.size() == 0) {
+  if (points_y.size() == 0)
+  {
     points_y = {-0.10, -0.10, 0.40};
   }
-  if (origin.size() == 0) {
-    origin = {0.0, 0.0};
-  }
+  origin = {0.0, 0.0};
 
   polygon_model_.origin.x = origin[0];
   polygon_model_.origin.y = origin[1];
@@ -57,7 +67,8 @@ void PolygonTracker::LoadPolygonModel() {
   polygon_model_.edges_.resize(0);
   PolygonVertex vertex;
   PolygonEdge edge;
-  for (size_t i = 0; i < 3; i++) {
+  for (size_t i = 0; i < 3; i++)
+  {
     vertex.point.x = points_x[i];
     vertex.point.y = points_y[i];
     vertex.point.z = 0.0;
@@ -73,18 +84,20 @@ void PolygonTracker::LoadPolygonModel() {
     vertex.angle = acos(diff1.dot(diff2));
     edge.polygon_edge_id = i;
     polygon_model_.vertices_.push_back(vertex);
-    // edge.coefficients = {}
-    // ;
   }
 };
 
+// Main callback function. It either tries to find initializing triangle
+// detection (more conservative) or it updated the tracker using less
+// conservative detections.
 void PolygonTracker::pointCloudCallback(
-    const sensor_msgs::PointCloud2ConstPtr &msg) {
-
+    const sensor_msgs::PointCloud2ConstPtr &msg)
+{
   double current_time; // time_difference;
   current_time = msg->header.stamp.sec + msg->header.stamp.nsec * 1e-9;
   header_ = msg->header;
-  if (current_time == 0.0) {
+  if (current_time == 0.0)
+  {
     std::cerr << "Header timestamp empty.\n";
   }
   time_difference_ = current_time - last_update_time_;
@@ -96,25 +109,29 @@ void PolygonTracker::pointCloudCallback(
   subsampled_cloud_.reset(new pcl::PointCloud<pcl::PointXYZI>);
   pcl::fromROSMsg(*msg, *input_cloud_);
 
-  if (time_difference_ > timeout_) {
+  if (time_difference_ > timeout_)
+  {
     tracker_updated = initializeDetection();
-    if (tracker_updated) {
+    if (tracker_updated)
+    {
       std::cout << "Tracker initialized.\n";
     }
-  } else {
-    // tracker_updated = initializeDetection();
+  }
+  else
+  {
     tracker_updated = updateDetection();
   }
 
-  if (tracker_updated) {
+  if (tracker_updated)
+  {
     last_update_time_ = current_time;
   }
-  // std::cout << std::setprecision(20) << last_update_time_ << "\n";
 };
 
-bool PolygonTracker::initializeDetection() {
+bool PolygonTracker::initializeDetection()
+{
   auto start = std::chrono::system_clock::now();
-  cropBox(0, 0, 0, max_distance_);
+  cropBox(0, 0, 0, max_distance_workspace_);
   removeGroundPlane();
   filterVoxelGrid();
   bool triangle_found;
@@ -123,56 +140,37 @@ bool PolygonTracker::initializeDetection() {
   std::chrono::duration<double> elapsed_seconds = end - start;
   std::time_t end_time = std::chrono::system_clock::to_time_t(end);
 
-  // std::cout << "finished initialization computation at "
-  //           << std::ctime(&end_time)
-  //           << "elapsed time: " << elapsed_seconds.count() << "s\n";
   return triangle_found;
 };
-bool PolygonTracker::updateDetection() {
+
+bool PolygonTracker::updateDetection()
+{
   auto start = std::chrono::system_clock::now();
-  // sensor_msgs::PointCloud2 cloud_msg;
-  // pcl::toROSMsg(*input_cloud_, cloud_msg);
-  // cloud_msg.header = header_;
-  // pub_.publish(cloud_msg);
   cropBox(translation_[0], translation_[1], translation_[2],
           max_distance_update_);
 
-  // sensor_msgs::PointCloud2 cloud_msg;
-  // pcl::toROSMsg(*input_cloud_, cloud_msg);
-  // cloud_msg.header = header_;
-  // pub_.publish(cloud_msg);
-
   removeGroundPlane();
-
-  // pcl::toROSMsg(*input_cloud_, cloud_msg);
-  // cloud_msg.header = header_;
-  // pub_.publish(cloud_msg);
-  // filterVoxelGrid();
-
-  // pcl::toROSMsg(*input_cloud_, cloud_msg);
-  // cloud_msg.header = header_;
-  // pub_.publish(cloud_msg);
   bool triangle_found;
   triangle_found = findPolygonPlane();
 
-  if (triangle_found) {
+  if (triangle_found)
+  {
     publishTrackArray();
     sensor_msgs::PointCloud2 cloud_msg;
     pcl::toROSMsg(*triangle_publish_, cloud_msg);
     cloud_msg.header = header_;
-    pub_.publish(cloud_msg);
+    cloud_pub_.publish(cloud_msg);
   }
 
   auto end = std::chrono::system_clock::now();
   std::chrono::duration<double> elapsed_seconds = end - start;
   std::time_t end_time = std::chrono::system_clock::to_time_t(end);
 
-  // std::cout << "finished update computation at " << std::ctime(&end_time)
-  //           << "elapsed time: " << elapsed_seconds.count() << "s\n";
   return triangle_found;
 };
 
-bool PolygonTracker::findPolygonPlane() {
+bool PolygonTracker::findPolygonPlane()
+{
   pcl::SACSegmentation<pcl::PointXYZI> seg;
   pcl::ModelCoefficients::Ptr coefficients(new pcl::ModelCoefficients);
   pcl::PointIndices::Ptr inliers(new pcl::PointIndices);
@@ -191,10 +189,6 @@ bool PolygonTracker::findPolygonPlane() {
   seg.setAxis(plane_normal);
   seg.setEpsAngle(0.2); // 5°
   seg.setInputCloud(input_cloud_);
-  // sensor_msgs::PointCloud2 cloud_msg;
-  // pcl::toROSMsg(*input_cloud_, cloud_msg);
-  // cloud_msg.header = header_;
-  // pub_.publish(cloud_msg);
 
   double triangle_fit;
   double min_triangle_fit = 1e10;
@@ -209,14 +203,18 @@ bool PolygonTracker::findPolygonPlane() {
 
   std::vector<pcl::PointIndices> cluster_indices;
   pcl::EuclideanClusterExtraction<pcl::PointXYZI> ec;
-  ec.setClusterTolerance(0.10); // 2cm
+  ec.setClusterTolerance(0.10);
   ec.setMinClusterSize(20);
   ec.setMaxClusterSize(25000);
   ec.setSearchMethod(tree);
   ec.setInputCloud(input_cloud_);
   ec.extract(cluster_indices);
 
-  for (size_t i = 0; i < cluster_indices.size(); i++) {
+  /* Loop goes through obtained euclidean clusters. If they comply with a plane model, 
+  they are considered as triangle candidates. If multiple triangles are found, use none.
+  */
+  for (size_t i = 0; i < cluster_indices.size(); i++)
+  {
     pcl::ExtractIndices<pcl::PointXYZI> extract;
     extract.setInputCloud(input_cloud_);
     pcl::PointIndices::Ptr indices_ptr(new pcl::PointIndices);
@@ -225,116 +223,78 @@ bool PolygonTracker::findPolygonPlane() {
     extract.setNegative(false);
     extract.filter(*triangle_candidate);
 
-    while (triangle_candidate->size() > 20) {
+    while (triangle_candidate->size() > 20)
+    {
       seg.setInputCloud(triangle_candidate);
       seg.segment(*inliers, *coefficients);
 
-      if (inliers->indices.size() == 0) {
+      if (inliers->indices.size() == 0)
+      {
         break;
       }
-      // pcl::ExtractIndices<pcl::PointXYZI> extract;
-      // extract.setInputCloud(triangle_candidate);
-      // extract.setIndices(inliers);
-      // extract.setNegative(false);
-      // extract.filter(*triangle_candidate);
-
-      // std::vector<pcl::PointIndices> cluster_indices;
-      // pcl::EuclideanClusterExtraction<pcl::PointXYZI> ec;
-      // ec.setClusterTolerance(0.10); // 2cm
-      // ec.setMinClusterSize(20);
-      // ec.setMaxClusterSize(25000);
-      // ec.setSearchMethod(tree);
-      // ec.setInputCloud(cloud_filtered);
-      // ec.extract(cluster_indices);
-
-      // sensor_msgs::PointCloud2 cloud_msg;
-      // pcl::toROSMsg(*triangle_candidate, cloud_msg);
-      // cloud_msg.header = header_;
-      // pub_.publish(cloud_msg);
-      // triangle_publish_.reset(new pcl::PointCloud<pcl::PointXYZI>);
-      // triangle_publish_candidate_.reset(new pcl::PointCloud<pcl::PointXYZI>);
       triangle_fit = fitTriangle(*inliers, triangle_candidate, angle_axis,
                                  translation, 0.8);
 
-      if (triangle_fit >= 0.0 && triangle_fit < 0.02) {
+      if (triangle_fit >= 0.0 && triangle_fit < 0.02)
+      {
         triangle_candidates_found += 1;
-        if (triangle_fit < min_triangle_fit) {
-          // sensor_msgs::PointCloud2 cloud_msg;
-          // pcl::toROSMsg(*triangle_candidate, cloud_msg);
-          // cloud_msg.header = header_;
-          // pub_.publish(cloud_msg);
+        if (triangle_fit < min_triangle_fit)
+        {
           *triangle_publish_ = *triangle_publish_candidate_;
           angle_axis_candidate = angle_axis;
           translation_candidate = translation;
           min_triangle_fit = triangle_fit;
           triangle_found = true;
-          // *triangle_publish_candidate_ = *triangle_publish_;
-          std::cout << triangle_fit << "\n";
-
-          // extract.setNegative(false);
-          // extract.filter(*triangle_candidate);
         }
       }
 
-      // extract.setNegative(false);
-      // extract.filter(*triangle_candidate);
       extract.setInputCloud(triangle_candidate);
       extract.setIndices(inliers);
       extract.setNegative(true);
       extract.filter(*triangle_candidate);
     }
   }
-  if (triangle_candidates_found > 1) {
-    std::cout << "Multiple triangle cadidates found...\n";
+
+  // Perform outlier rejections scheme
+  if (triangle_candidates_found > 1)
+  {
+    // std::cout << "Multiple triangle cadidates found...\n";
     return false;
   }
   double triangle_speed =
       (translation_ - translation_candidate).norm() / time_difference_;
-  if (triangle_speed > polygon_max_speed_) {
-    std::cout << triangle_speed
-              << "  Triangle moved too fast, possible outlier....\n";
+  if (triangle_speed > polygon_max_speed_)
+  {
+    // std::cout << triangle_speed
+              // << "  Triangle moved too fast, possible outlier....\n";
     return false;
   }
-  if (triangle_found) {
-    std::cout << triangle_speed << " ok\n";
+  if (triangle_found)
+  {
     angle_axis_ = angle_axis_candidate;
     translation_ = translation_candidate;
     setTF2Transform(angle_axis_, translation_);
     broadcastEstimatedTransform();
-    // sensor_msgs::PointCloud2 cloud_msg;
-    // pcl::toROSMsg(*triangle_publish_candidate_, cloud_msg);
-    // cloud_msg.header = header_;
-    // pub_.publish(cloud_msg);
     return true;
-  } else {
-    std::cout << "TRIANGLE NOT FOUND.............................\n";
+  }
+  else
+  {
+    std::cout << "Triangle not found\n";
     return false;
   }
 }
 
-void PolygonTracker::filterVoxelGrid() {
-  // std::cout << "PointCloud before filtering has: "
-  // << input_cloud_->points.size() << " data points." << std::endl; //*
+void PolygonTracker::filterVoxelGrid()
+{
   pcl::VoxelGrid<pcl::PointXYZI> vg;
   pcl::PointCloud<pcl::PointXYZI>::Ptr cloud_filtered(
       new pcl::PointCloud<pcl::PointXYZI>);
   vg.setInputCloud(input_cloud_);
   vg.setLeafSize(0.03f, 0.03f, 0.03f);
   vg.filter(*subsampled_cloud_);
-  // std::cout << "PointCloud after filtering has: "
-  //           << subsampled_cloud_->points.size() << " data points."
-  //           << std::endl; //*
 }
-void PolygonTracker::removeGroundPlane() {
-
-  // pcl::PassThrough<pcl::PointXYZI> pass;
-  // pass.setInputCloud(input_cloud_);
-  // pass.setFilterFieldName("z");
-  // pass.setFilterLimits(-2, -1.0);
-  // pcl::PointCloud<pcl::PointXYZI>::Ptr cloud_filtered(
-  //     new pcl::PointCloud<pcl::PointXYZI>);
-  // pass.filter(*cloud_filtered);
-
+void PolygonTracker::removeGroundPlane()
+{
   pcl::ModelCoefficients::Ptr coeffs_gp(new pcl::ModelCoefficients);
   pcl::PointIndices::Ptr inliers_gp(new pcl::PointIndices);
   pcl::SACSegmentation<pcl::PointXYZI> plane_segmentation;
@@ -345,39 +305,27 @@ void PolygonTracker::removeGroundPlane() {
   groundNormalGP << 0.0, 0.0, 1.0;
   plane_segmentation.setAxis(groundNormalGP);
   plane_segmentation.setEpsAngle(0.2); // 5°
-  // plane_segmentation.setInputCloud(cloud_filtered);
   plane_segmentation.setOptimizeCoefficients(true);
-  // plane_segmentation.segment(*inliers_gp, *coeffs_gp);
-  // std::cout << "coeffs: " << *coeffs_gp << std::endl;
-  // plane_segmentation.setOptimizeCoefficients(false);
   plane_segmentation.setInputCloud(input_cloud_);
   plane_segmentation.segment(*inliers_gp, *coeffs_gp);
-  // std::cout << "coeffs: " << *coeffs_gp << std::endl;
   double inlier_percentage =
       inliers_gp->indices.size() / double(input_cloud_->size());
-  if (inlier_percentage < 0.3) {
+  if (inlier_percentage < 0.3)
+  {
     return;
   }
 
   pcl::ExtractIndices<pcl::PointXYZI> extract_gp;
-  // pcl::PointCloud<pcl::PointXYZI>::Ptr cloud_gp(
-  //     new pcl::PointCloud<pcl::PointXYZI>);
-  // pcl::PointCloud<pcl::PointXYZI>::Ptr cloud_non_gp(
-  //     new pcl::PointCloud<pcl::PointXYZI>);
 
   extract_gp.setInputCloud(input_cloud_);
   extract_gp.setIndices(inliers_gp);
   extract_gp.setNegative(true);
   extract_gp.filter(*input_cloud_);
-
-  // sensor_msgs::PointCloud2 cloud_msg;
-  // pcl::toROSMsg(*cloud_filtered, cloud_msg);
-  // cloud_msg.header = header_;
-  // pub_.publish(cloud_msg);
 }
 
 void PolygonTracker::cropBox(double x, double y, double z, double distance_x,
-                             double distance_y, double distance_z) {
+                             double distance_y, double distance_z)
+{
   pcl::CropBox<pcl::PointXYZI> crop;
   Eigen::Vector4f box_min_point;
   box_min_point << (x - distance_x), (y - distance_y), (z - distance_z), 1;
@@ -396,7 +344,8 @@ void PolygonTracker::cropBox(double x, double y, double z, double distance_x,
   crop.filter(*input_cloud_);
 }
 
-void PolygonTracker::cropBox(double x, double y, double z, double distance) {
+void PolygonTracker::cropBox(double x, double y, double z, double distance)
+{
   pcl::CropBox<pcl::PointXYZI> crop;
   Eigen::Vector4f box_min_point;
   box_min_point << (-distance), (-distance), (-distance), 1;
@@ -413,13 +362,10 @@ void PolygonTracker::cropBox(double x, double y, double z, double distance) {
   crop.setRotation(box_rotation);
   crop.setInputCloud(input_cloud_);
   crop.filter(*input_cloud_);
-  // sensor_msgs::PointCloud2 cloud_msg;
-  // pcl::toROSMsg(*input_cloud_, cloud_msg);
-  // cloud_msg.header = header_;
-  // pub_.publish(cloud_msg);
 }
 
-bool PolygonTracker::normalClustering() {
+bool PolygonTracker::normalClustering()
+{
   pcl::search::Search<pcl::PointXYZI>::Ptr tree(
       new pcl::search::KdTree<pcl::PointXYZI>);
   pcl::PointCloud<pcl::Normal>::Ptr normals(new pcl::PointCloud<pcl::Normal>);
@@ -435,7 +381,6 @@ bool PolygonTracker::normalClustering() {
   reg.setSearchMethod(tree);
   reg.setNumberOfNeighbours(40);
   reg.setInputCloud(subsampled_cloud_);
-  // reg.setIndices (indices);
   reg.setInputNormals(normals);
   reg.setSmoothnessThreshold(10.0 / 180.0 * M_PI);
   reg.setCurvatureThreshold(0.2);
@@ -449,58 +394,48 @@ bool PolygonTracker::normalClustering() {
   Eigen::AngleAxis<double> angle_axis;
   Eigen::Vector3d translation;
   bool triangle_found = false;
-  while (counter < clusters.size()) {
-    // std::cout << clusters[counter].indices.size() << ", ";
+  while (counter < clusters.size())
+  {
     triangle_fit = fitTriangle(clusters[counter], subsampled_cloud_, angle_axis,
                                translation, 0.9);
     if (triangle_fit >= 0.0 && triangle_fit < min_triangle_fit &&
-        triangle_fit < 0.01) {
+        triangle_fit < 0.01)
+    {
       angle_axis_ = angle_axis;
       translation_ = translation;
       min_triangle_fit = triangle_fit;
       triangle_found = true;
     }
     counter++;
-    // std::cout << std::endl;
   }
-  if (triangle_found) {
+  if (triangle_found)
+  {
     setTF2Transform(angle_axis_, translation_);
     broadcastEstimatedTransform();
     return true;
-  } else {
+  }
+  else
+  {
     return false;
   }
-  // std::cout << std::endl;
-
-  // pcl::PointCloud<pcl::PointXYZRGB>::Ptr colored_cloud =
-  // reg.getColoredCloud(); sensor_msgs::PointCloud2 cloud_msg;
-  // pcl::toROSMsg(*colored_cloud, cloud_msg);
-  // cloud_msg.header = header_;
-  // pub_.publish(cloud_msg);
 }
 
 double PolygonTracker::fitTriangle(pcl::PointIndices &indices,
                                    pcl::PointCloud<pcl::PointXYZI>::Ptr cloud,
                                    Eigen::AngleAxis<double> &angle_axis,
                                    Eigen::Vector3d &translation,
-                                   double required_inlier_percentage) {
+                                   double required_inlier_percentage)
+{
   pcl::ExtractIndices<pcl::PointXYZI> extract;
-  // int a = 9;
   pcl::PointIndices::Ptr indices_ptr(new pcl::PointIndices);
   *indices_ptr = indices;
   pcl::PointCloud<pcl::PointXYZI>::Ptr triangle_candidate(
       new pcl::PointCloud<pcl::PointXYZI>);
   extract.setInputCloud(cloud);
-  // extract.setIndices(indices_ptr);
   extract.setIndices(
       boost::shared_ptr<pcl::PointIndices>(new pcl::PointIndices(indices)));
   extract.setNegative(false);
   extract.filter(*triangle_candidate);
-  // sensor_msgs::PointCloud2 cloud_msg;
-
-  // pcl::toROSMsg(*triangle_candidate, cloud_msg);
-  // cloud_msg.header = header_;
-  // pub_.publish(cloud_msg);
 
   pcl::ModelCoefficients::Ptr coefficients(new pcl::ModelCoefficients);
   pcl::PointIndices::Ptr inliers(new pcl::PointIndices);
@@ -517,21 +452,14 @@ double PolygonTracker::fitTriangle(pcl::PointIndices &indices,
   seg.segment(*inliers, *coefficients);
   double inliers_percentage =
       double(inliers->indices.size()) / triangle_candidate->size();
-  if (inliers_percentage < required_inlier_percentage) {
+  if (inliers_percentage < required_inlier_percentage)
+  {
     return -1;
   }
   extract.setInputCloud(triangle_candidate);
   extract.setIndices(inliers);
   extract.setNegative(false);
   extract.filter(*triangle_publish_candidate_);
-  // pcl::toROSMsg(*triangle_publish_candidate_, cloud_msg);
-  // cloud_msg.header = header_;
-  // pub_.publish(cloud_msg);
-  // std::cerr << "PointCloud after segmentation has: " <<
-  // inliers->indices.size()
-  //           << " inliers."
-  //           << "Point cloud size: " << triangle_candidate->size()
-  //           << "Ratio: " << inliers_percentage << std::endl;
 
   // Project the model inliers
   pcl::PointCloud<pcl::PointXYZI>::Ptr cloud_projected(
@@ -542,19 +470,10 @@ double PolygonTracker::fitTriangle(pcl::PointIndices &indices,
   proj.setInputCloud(triangle_candidate);
   proj.setModelCoefficients(coefficients);
   proj.filter(*cloud_projected);
-  // std::cerr << "PointCloud after projection has: "
-  //           << cloud_projected->points.size() << " data points." <<
-  //           std::endl;
 
   pcl::PointIndices::Ptr min_indices(new pcl::PointIndices);
   pcl::PointIndices::Ptr max_indices(new pcl::PointIndices);
   pcl::PointXYZI centroid;
-
-  // sensor_msgs::PointCloud2 cloud_msg;
-
-  // pcl::toROSMsg(*triangle_candidate, cloud_msg);
-  // cloud_msg.header = header_;
-  // pub_.publish(cloud_msg);
 
   findBoundryPoints(cloud_projected, min_indices, max_indices, 3, centroid);
 
@@ -571,31 +490,7 @@ double PolygonTracker::fitTriangle(pcl::PointIndices &indices,
   extract.setNegative(false);
   extract.filter(*max_points);
 
-  // min_points->push_back(centroid);
-
-  // Create a Concave Hull representation of the projected inliers
-  // pcl::PointCloud<pcl::PointXYZI>::Ptr cloud_hull(
-  //     new pcl::PointCloud<pcl::PointXYZI>);
-  // pcl::ConvexHull<pcl::PointXYZI> chull;
-  // chull.setInputCloud(cloud_projected);
-  // // chull.setAlpha(0.1);
-  // chull.reconstruct(*cloud_hull);
-
-  // sensor_msgs::PointCloud2 cloud_msg;
-
-  // pcl::toROSMsg(*triangle_candidate, cloud_msg);
-  // cloud_msg.header = header_;
-  // pub_.publish(cloud_msg);
-
-  // pcl::toROSMsg(*min_points, cloud_msg);
-  // cloud_msg.header = header_;
-  // pub_.publish(cloud_msg);
-
-  // pcl::toROSMsg(*max_points, cloud_msg);
-  // cloud_msg.header = header_;
-  // pub_.publish(cloud_msg);
-
-  // izvlaci sve moguce linije
+  // extract all possible lines
   std::vector<PolygonEdge> detected_edges;
 
   double edge_points_percentage;
@@ -607,18 +502,21 @@ double PolygonTracker::fitTriangle(pcl::PointIndices &indices,
 
   std::vector<PolygonVertex> detected_vertices;
 
-  if (!DetectVertices(detected_edges, detected_vertices)) {
+  if (!DetectVertices(detected_edges, detected_vertices))
+  {
     return -1;
   }
 
   double triangle_avg_cost;
   triangle_avg_cost = CoarseTriangleLocalization(
       detected_edges, detected_vertices, centroid, angle_axis, translation);
-  if (edge_points_percentage < 0.2) {
-    // std::cout << edge_points_percentage << " edge points percentage\n";
+  if (edge_points_percentage < 0.2)
+  {
 
     return triangle_avg_cost;
-  } else {
+  }
+  else
+  {
     return -1;
   }
 }
@@ -626,21 +524,24 @@ double PolygonTracker::fitTriangle(pcl::PointIndices &indices,
 void PolygonTracker::findBoundryPoints(
     pcl::PointCloud<pcl::PointXYZI>::Ptr cloud, pcl::PointIndices::Ptr min,
     pcl::PointIndices::Ptr max, int min_slice_points,
-    pcl::PointXYZI &centroid) {
+    pcl::PointXYZI &centroid)
+{
   min->indices.clear();
   max->indices.clear();
-  std::vector<int> min_indices(lidar_beams, -1);
-  std::vector<int> max_indices(lidar_beams, -1);
-  std::vector<double> min_azimuth(lidar_beams, -1);
-  std::vector<double> max_azimuth(lidar_beams, -1);
-  std::vector<int> beam_count(lidar_beams, 0);
+  std::vector<int> min_indices(lidar_beams_, -1);
+  std::vector<int> max_indices(lidar_beams_, -1);
+  std::vector<double> min_azimuth(lidar_beams_, -1);
+  std::vector<double> max_azimuth(lidar_beams_, -1);
+  std::vector<int> beam_count(lidar_beams_, 0);
   bool avoid_singularity = false;
   centroid.x = 0.0;
   centroid.y = 0.0;
   centroid.z = 0.0;
-  for (size_t i = 0; i < cloud->size(); i++) {
+  for (size_t i = 0; i < cloud->size(); i++)
+  {
     double azimuth = atan2(cloud->points[i].y, cloud->points[i].x);
-    if (avoid_singularity && azimuth < 0.0) {
+    if (avoid_singularity && azimuth < 0.0)
+    {
       azimuth = azimuth + 2 * M_PI;
     }
     centroid.x += cloud->points[i].x;
@@ -651,30 +552,31 @@ void PolygonTracker::findBoundryPoints(
                         cloud->points[i].z * cloud->points[i].z);
     double elevation = asin(cloud->points[i].z / range);
     int beam =
-        round((elevation - lidar_min_elevation) / lidar_vertical_resolution);
-    // std::cout << beam << " , " << elevation << " , " << lidar_min_elevation
-    //           << " , " << lidar_vertical_resolution << " , "
-    //           << " , " << (elevation - lidar_min_elevation) << " , "
-    //           << (elevation - lidar_min_elevation) /
-    //           lidar_vertical_resolution
-    //           << std::endl;
+        round((elevation - lidar_min_elevation_) / lidar_vertical_resolution_);
 
     beam_count.at(beam) += 1;
-    if (min_indices[beam] == -1) {
+    if (min_indices[beam] == -1)
+    {
       min_indices[beam] = i;
       max_indices[beam] = i;
-      if (abs(azimuth) > M_PI / 2.0) {
+      if (abs(azimuth) > M_PI / 2.0)
+      {
         avoid_singularity = true;
       }
-      if (avoid_singularity && azimuth < 0.0) {
+      if (avoid_singularity && azimuth < 0.0)
+      {
         azimuth = azimuth + 2 * M_PI;
       }
       min_azimuth[beam] = azimuth;
       max_azimuth[beam] = azimuth;
-    } else if (azimuth > max_azimuth[beam]) {
+    }
+    else if (azimuth > max_azimuth[beam])
+    {
       max_indices[beam] = i;
       max_azimuth[beam] = azimuth;
-    } else if (azimuth < min_azimuth[beam]) {
+    }
+    else if (azimuth < min_azimuth[beam])
+    {
       min_indices[beam] = i;
       min_azimuth[beam] = azimuth;
     }
@@ -682,20 +584,19 @@ void PolygonTracker::findBoundryPoints(
   centroid.x /= cloud->size();
   centroid.y /= cloud->size();
   centroid.z /= cloud->size();
-  for (size_t i = 0; i < lidar_beams; i++) {
-    if (min_indices[i] != -1 && beam_count[i] >= min_slice_points) {
+  for (size_t i = 0; i < lidar_beams_; i++)
+  {
+    if (min_indices[i] != -1 && beam_count[i] >= min_slice_points)
+    {
       min->indices.push_back(min_indices[i]);
       max->indices.push_back(max_indices[i]);
     }
   }
-  // calculate fillness
-  // predicted_number
-  // for (size_t i = 0; i < lidar_beams; i++) {
-  //   if (min_indices[i] != -1 && beam_count[i] >= min_slice_points) {
 }
 
 void PolygonTracker::extractLines(pcl::PointCloud<pcl::PointXYZI>::Ptr cloud,
-                                  std::vector<PolygonEdge> &edges) {
+                                  std::vector<PolygonEdge> &edges)
+{
   pcl::PointIndices::Ptr edge_indices(new pcl::PointIndices);
   pcl::ExtractIndices<pcl::PointXYZI> extractLine;
   pcl::SACSegmentation<pcl::PointXYZI> seg;
@@ -706,10 +607,12 @@ void PolygonTracker::extractLines(pcl::PointCloud<pcl::PointXYZI>::Ptr cloud,
   seg.setDistanceThreshold(0.03);
   seg.setInputCloud(cloud);
   bool line_found = true;
-  while (cloud->size() > 2 && line_found) {
+  while (cloud->size() > 2 && line_found)
+  {
     PolygonEdge edge_candidate;
     seg.segment(*edge_indices, *edge_candidate.coefficients);
-    if (edge_indices->indices.size() > 2) {
+    if (edge_indices->indices.size() > 2)
+    {
       extractLine.setInputCloud(cloud);
       extractLine.setIndices(edge_indices);
       extractLine.setNegative(false);
@@ -717,7 +620,9 @@ void PolygonTracker::extractLines(pcl::PointCloud<pcl::PointXYZI>::Ptr cloud,
       extractLine.setNegative(true);
       extractLine.filter(*cloud);
       edges.push_back(edge_candidate);
-    } else {
+    }
+    else
+    {
       line_found = false;
     }
   }
@@ -726,12 +631,16 @@ void PolygonTracker::extractLines(pcl::PointCloud<pcl::PointXYZI>::Ptr cloud,
 double PolygonTracker::CoarseTriangleLocalization(
     std::vector<PolygonEdge> &edges, std::vector<PolygonVertex> &vertices,
     pcl::PointXYZI &centroid, Eigen::AngleAxis<double> &angle_axis,
-    Eigen::Vector3d &translation) {
+    Eigen::Vector3d &translation)
+{
   double average_reprojection_error = 1e10;
-  for (size_t i = 0; i < vertices.size(); i++) {
-    for (size_t j = 0; j < polygon_model_.vertices_.size(); j++) {
+  for (size_t i = 0; i < vertices.size(); i++)
+  {
+    for (size_t j = 0; j < polygon_model_.vertices_.size(); j++)
+    {
       if (abs(vertices[i].angle - polygon_model_.vertices_[j].angle) <
-          (5 * M_PI / 180.0)) {
+          (5 * M_PI / 180.0))
+      {
         // determine edges' direction sign: 4 combinations, choose one with
         // smallest angle between vertice and triangle centroid
         Eigen::Vector3d vertex(vertices[i].point.x, vertices[i].point.y,
@@ -759,21 +668,24 @@ double PolygonTracker::CoarseTriangleLocalization(
 
         Eigen::Vector3d mid_edge_candidate = (-edge1 + edge2).normalized();
         angle_vc_mid_edge_candidate = acos(vc.dot(mid_edge_candidate));
-        if (angle_vc_mid_edge_candidate < angle_vc_mid_edge) {
+        if (angle_vc_mid_edge_candidate < angle_vc_mid_edge)
+        {
           edge1_candidate = -edge1;
           angle_vc_mid_edge = angle_vc_mid_edge_candidate;
           mid_edge = mid_edge_candidate;
         }
         mid_edge_candidate = (edge1 - edge2).normalized();
         angle_vc_mid_edge_candidate = acos(vc.dot(mid_edge_candidate));
-        if (angle_vc_mid_edge_candidate < angle_vc_mid_edge) {
+        if (angle_vc_mid_edge_candidate < angle_vc_mid_edge)
+        {
           edge2_candidate = -edge2;
           angle_vc_mid_edge = angle_vc_mid_edge_candidate;
           mid_edge = mid_edge_candidate;
         }
         mid_edge_candidate = (-edge1 - edge2).normalized();
         angle_vc_mid_edge_candidate = acos(vc.dot(mid_edge_candidate));
-        if (angle_vc_mid_edge_candidate < angle_vc_mid_edge) {
+        if (angle_vc_mid_edge_candidate < angle_vc_mid_edge)
+        {
           edge1_candidate = -edge1;
           edge2_candidate = -edge2;
           angle_vc_mid_edge = angle_vc_mid_edge_candidate;
@@ -797,8 +709,6 @@ double PolygonTracker::CoarseTriangleLocalization(
         point << vertices[i].point.x, vertices[i].point.y, vertices[i].point.z;
         projected_points[0] = point;
 
-        // Eigen::AngleAxis<double> angle_axis;
-        // Eigen::Vector3d translation;
         bool opposite;
         double current_reprojection_error_edge1,
             current_reprojection_error_edge2;
@@ -820,7 +730,8 @@ double PolygonTracker::CoarseTriangleLocalization(
         SVDPointRegistration(model_points, projected_points, &angle_axis,
                              &translation, &opposite);
 
-        if (opposite) {
+        if (opposite)
+        {
           // Solution 2
           Eigen::Vector3d point3, point4;
           PointOnArc(mid_edge, edge1_candidate, vertex,
@@ -840,10 +751,9 @@ double PolygonTracker::CoarseTriangleLocalization(
         }
         double max_error = std::max(current_reprojection_error_edge1,
                                     current_reprojection_error_edge2);
-        if (max_error < average_reprojection_error) {
+        if (max_error < average_reprojection_error)
+        {
           average_reprojection_error = max_error;
-          // angle_axis_ = angle_axis;
-          // translation_ = translation;
         }
       }
     }
@@ -852,14 +762,18 @@ double PolygonTracker::CoarseTriangleLocalization(
 }
 
 void PolygonTracker::setTF2Transform(Eigen::AngleAxis<double> &angle_axis_eigen,
-                                     Eigen::Vector3d &translation) {
+                                     Eigen::Vector3d &translation)
+{
   Eigen::Vector3d angle_axis;
 
   double angle = angle_axis_eigen.angle();
   Eigen::Vector3d axis;
-  if (angle != 0.0) {
+  if (angle != 0.0)
+  {
     axis = angle_axis_eigen.axis();
-  } else {
+  }
+  else
+  {
     axis << 0, 0, 1;
   }
 
@@ -871,17 +785,13 @@ void PolygonTracker::setTF2Transform(Eigen::AngleAxis<double> &angle_axis_eigen,
   lidar_to_triangle_transform_.setRotation(tf2_quaternion);
 }
 
-// vertex.distance1 = (point1 - vertex_point).norm();
-// vertex.distance2 = (point2 - vertex_point).norm();
-// Eigen::Vector3f diff1 = (vertex_point - point1).normalized();
-// Eigen::Vector3f diff2 = (vertex_point - point2).normalized();
-// vertex.angle = acos(diff1.dot(diff2));
-
 // From http://paulbourke.net/geometry/pointlineplane/
 bool PolygonTracker::LinesIntersection(pcl::ModelCoefficients::Ptr line1,
                                        pcl::ModelCoefficients::Ptr line2,
-                                       PolygonVertex &vertex) {
-  typedef struct {
+                                       PolygonVertex &vertex)
+{
+  typedef struct
+  {
     double x, y, z;
   } XYZ;
 
@@ -957,26 +867,36 @@ bool PolygonTracker::LinesIntersection(pcl::ModelCoefficients::Ptr line1,
                       line1->values[5] * line2->values[5]);
   double distance =
       pow(pow(pa.x - pb.x, 2) + pow(pa.y - pb.y, 2) + pow(pa.z - pb.z, 2), 0.5);
-  if (distance < max_dinstance) {
+  if (distance < max_dinstance)
+  {
     return true;
-  } else {
+  }
+  else
+  {
     return false;
   }
 }
 
 bool PolygonTracker::DetectVertices(std::vector<PolygonEdge> &edges,
-                                    std::vector<PolygonVertex> &vertices) {
-  if (edges.size() > 3) {
+                                    std::vector<PolygonVertex> &vertices)
+{
+  if (edges.size() > 3)
+  {
     return false;
-  } else if (edges.size() > 1) {
-    for (size_t i = 0; i < (edges.size() - 1); i++) {
-      for (size_t j = i + 1; j < edges.size(); j++) {
+  }
+  else if (edges.size() > 1)
+  {
+    for (size_t i = 0; i < (edges.size() - 1); i++)
+    {
+      for (size_t j = i + 1; j < edges.size(); j++)
+      {
         PolygonVertex vertice_candidate;
         int slice_count =
             std::min(edges[i].cloud->size(), edges[j].cloud->size());
         if (slice_count > 3 &&
             LinesIntersection(edges[i].coefficients, edges[j].coefficients,
-                              vertice_candidate)) {
+                              vertice_candidate))
+        {
           vertice_candidate.edge1 = i;
           vertice_candidate.edge2 = j;
           vertices.push_back(vertice_candidate);
@@ -984,16 +904,20 @@ bool PolygonTracker::DetectVertices(std::vector<PolygonEdge> &edges,
       }
     }
   }
-  if (vertices.size() > 0) {
+  if (vertices.size() > 0)
+  {
     return true;
-  } else {
+  }
+  else
+  {
     return false;
   }
 }
 
 void PolygonTracker::PointOnArc(Eigen::Vector3d &u, Eigen::Vector3d &v,
                                 Eigen::Vector3d &center, double angle,
-                                double radius, Eigen::Vector3d &point) {
+                                double radius, Eigen::Vector3d &point)
+{
   double angle_vectors = acos((u.normalized()).dot(v.normalized()));
   point = center + (sin(angle_vectors - angle) * u + sin(angle) * v) * radius /
                        sin(angle_vectors);
@@ -1002,20 +926,25 @@ void PolygonTracker::PointOnArc(Eigen::Vector3d &u, Eigen::Vector3d &v,
 void PolygonTracker::DistanceToLineSegment(Eigen::Vector3d &p1,
                                            Eigen::Vector3d &p2,
                                            PolygonEdge &edge,
-                                           double &distance) {
+                                           double &distance)
+{
   Eigen::Vector3d d = (p2 - p1);
   distance = 0.0;
-  for (size_t i = 0; i < edge.cloud->size(); i++) {
+  for (size_t i = 0; i < edge.cloud->size(); i++)
+  {
     Eigen::Vector3d q;
     q(0) = edge.cloud->points[i].x;
     q(1) = edge.cloud->points[i].y;
     q(2) = edge.cloud->points[i].z;
     Eigen::Vector3d v = (q - p1);
     double t = (v.dot(d)) / pow(d.norm(), 2);
-    if (t > 0.0 && t < 1.0) {
+    if (t > 0.0 && t < 1.0)
+    {
       Eigen::Vector3d q_projection = p1 + t * d;
       distance += (q_projection - q).norm();
-    } else {
+    }
+    else
+    {
       distance += std::min((q - p1).norm(), (q - p2).norm());
     }
   }
@@ -1027,14 +956,13 @@ void PolygonTracker::SVDPointRegistration(
     std::array<Eigen::Vector3d, 3> &model,
     std::array<Eigen::Vector3d, 3> &detected,
     Eigen::AngleAxis<double> *angle_axis, Eigen::Vector3d *translation,
-    bool *opposite) {
-  // if (matched_segments_->interpolated_matches_.size() <= 3) {
-  //   return;
-  // }
+    bool *opposite)
+{
   int correspondence_number = model.size();
   Eigen::Vector3d center_model(0, 0, 0), center_detected(0, 0, 0);
 
-  for (int i = 0; i < correspondence_number; ++i) {
+  for (int i = 0; i < correspondence_number; ++i)
+  {
     center_model += model[i];
     center_detected += detected[i];
   }
@@ -1043,11 +971,14 @@ void PolygonTracker::SVDPointRegistration(
   center_detected /= (double)correspondence_number;
 
   Eigen::MatrixXd S(3, correspondence_number), D(3, correspondence_number);
-  for (int i = 0; i < 3; ++i) {
-    for (int j = 0; j < correspondence_number; ++j) {
+  for (int i = 0; i < 3; ++i)
+  {
+    for (int j = 0; j < correspondence_number; ++j)
+    {
       S(i, j) = model[j](i) - center_model(i);
     }
-    for (int j = 0; j < 3; ++j) {
+    for (int j = 0; j < 3; ++j)
+    {
       D(i, j) = detected[j](i) - center_detected(i);
     }
   }
@@ -1064,58 +995,62 @@ void PolygonTracker::SVDPointRegistration(
     for (int j = 0; j < 3; ++j)
       H_alt(i, j) = H(i, j);
   svd.compute(H_alt, Eigen::ComputeThinU | Eigen::ComputeThinV);
-  if (!svd.computeU() || !svd.computeV()) {
+  if (!svd.computeU() || !svd.computeV())
+  {
     std::cerr << "decomposition error" << std::endl;
     return;
   }
 
   Eigen::Matrix3d Ut = svd.matrixU().transpose();
   Eigen::Matrix3d R = svd.matrixV() * Ut;
-  if (R.determinant() < 0.0) {
-    for (int i = 0; i < 3; ++i) {
+  if (R.determinant() < 0.0)
+  {
+    for (int i = 0; i < 3; ++i)
+    {
       R(i, 2) = -R(i, 2);
     }
-    // std::cout << "Special case Det(R) = -1. Changed the sign of the R's third
-    // "
-    //              "column. Check the result!\n";
   }
   *translation = center_detected - R * center_model;
 
-  // std::cout << "Estimated rotation matrix:\n" << R << "\n\n";
-  // std::cout << "Estimated translation vector:\n" << *translation << "\n\n";
-
   Eigen::Vector3d z_axis = R.block(0, 2, 3, 1);
   double angle_z_radii = acos(z_axis.dot(translation->normalized()));
-  if (angle_z_radii < M_PI / 2.0) {
+  if (angle_z_radii < M_PI / 2.0)
+  {
     *opposite = true;
-  } else {
+  }
+  else
+  {
     *opposite = false;
   }
   angle_axis->fromRotationMatrix(R);
 }
 
-void PolygonTracker::broadcastEstimatedTransform() {
+void PolygonTracker::broadcastEstimatedTransform()
+{
   tf2_ros::TransformListener tfListener(tf_buffer_);
 
-  // tf2_ros::TransformBroadcaster br;
   geometry_msgs::TransformStamped lidar_to_triangle_transform_stamped;
 
+  std::string frame_name = header_.frame_id;
   tf2::transformTF2ToMsg(lidar_to_triangle_transform_,
                          lidar_to_triangle_transform_stamped, ros::Time::now(),
-                         "velodyne", "triangle");
+                         frame_name, "triangle");
 
   br_.sendTransform(lidar_to_triangle_transform_stamped);
 }
 
-void PolygonTracker::publishTrackArray() {
+void PolygonTracker::publishTrackArray()
+{
   track_msgs::Track3Array track_array;
   track_array.tracks.resize(1);
   track_array.header = header_;
 
-  if (azimuth_timestamp_compensation_) {
+  if (azimuth_timestamp_compensation_)
+  {
     double timestamp = header_.stamp.sec + 1e-9 * header_.stamp.nsec;
     double azimuth = atan2(translation_[1], translation_[0]);
-    if (azimuth < 0.0) {
+    if (azimuth < 0.0)
+    {
       azimuth = azimuth + 2 * M_PI;
     }
     timestamp = timestamp + time_scale_ * fmod(cut_angle_ - azimuth, 2 * M_PI);
@@ -1123,10 +1058,16 @@ void PolygonTracker::publishTrackArray() {
     header_.stamp.nsec = floor((timestamp - header_.stamp.sec) * 1e9);
   }
 
-  for (size_t i = 0; i < 1; i++) {
+  for (size_t i = 0; i < 1; i++)
+  {
     track_array.tracks[i].pos.x = translation_[0];
     track_array.tracks[i].pos.y = translation_[1];
     track_array.tracks[i].pos.z = translation_[2];
+    Eigen::Quaternion<double> q = Eigen::Quaternion<double>(angle_axis_);
+    track_array.tracks[i].quat.x = q.x();
+    track_array.tracks[i].quat.y = q.y();
+    track_array.tracks[i].quat.z = q.z();
+    track_array.tracks[i].quat.w = q.w();
     track_array.tracks[i].id = i;
     track_array.tracks[i].status = 1;
   }

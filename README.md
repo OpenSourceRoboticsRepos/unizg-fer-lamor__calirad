@@ -1,7 +1,7 @@
 # calirad
 -----
 
-This ROS toolbox is an implementation of trackig-based calibration  accompanying the [Spatio-Temporal Multisensor Calibration Based on Gaussian Processes Moving Object Tracking](https://arxiv.org/abs/1904.04187) paper (submitted to IROS 2019). 
+This ROS toolbox is an implementation of trackig-based calibration  accompanying the [Spatiotemporal Multisensor Calibration via Gaussian Processes Moving Target Tracking](https://arxiv.org/abs/1904.04187) paper. 
 
 The toolbox can be used with various sensor combinations, as long as both sensors can provide a 3D position of a tracked object.
 The output of the toolbox is:
@@ -57,10 +57,10 @@ The estimated extrinsic and temporal parameters are also avaiable through the RO
 If you use calirad in an academic context, please cite the following publication:
 
 ```
-@article{Persic18preprint,
+@article{Persic21preprint,
   author    = {Juraj Persic and Luka Petrovic and Ivan Markovic and Ivan Petrovic},
-  title     = {Spatio-Temporal Multisensor Calibration based on Gaussian Processes Target Tracking},
-  year      = {2018},
+  title     = {Spatiotemporal Multisensor Calibration via Gaussian Processes Moving Target Tracking},
+  year      = {2021},
   url       = {https://lamor.fer.hr/images/50020776/Persic2019.pdf}
 }
 ```

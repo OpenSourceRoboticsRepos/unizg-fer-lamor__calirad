@@ -50,6 +50,16 @@ void InterpolatedElement::getPositions(Eigen::Vector3d *position_sensor1,
   *position_sensor1 = state_sensor1_.block<3, 1>(0, 0);
   *position_sensor2 = state_sensor2_.block<3, 1>(0, 0);
 };
+void InterpolatedElement::getPositions(Eigen::MatrixXd *position_sensor1,
+                                       Eigen::MatrixXd *position_sensor2) {
+  *position_sensor1 = state_sensor1_.block<3, 1>(0, 0);
+  *position_sensor2 = state_sensor2_.block<3, 1>(0, 0);
+};
+void InterpolatedElement::getVelocities(Eigen::MatrixXd *velocity_sensor1,
+                                       Eigen::MatrixXd *velocity_sensor2) {
+  *velocity_sensor1 = state_sensor1_.block<3, 1>(3, 0);
+  *velocity_sensor2 = state_sensor2_.block<3, 1>(3, 0);
+};
 double InterpolatedElement::getVelocityNormResidual() {
   double residual = state_sensor1_.block<3, 1>(3, 0).norm() -
                     state_sensor2_.block<3, 1>(3, 0).norm();

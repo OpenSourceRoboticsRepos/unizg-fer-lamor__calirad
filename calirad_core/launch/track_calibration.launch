@@ -40,9 +40,9 @@
   </node>
 
   <!--Start the example bag file -->
-  <node pkg="rosbag" type="play" name="bag_file_player" output="screen" args="-d 5 $(find calirad_core)/../bags/example_april_detections.bag"/>
+  <node pkg="rosbag" type="play" name="bag_file_player" output="screen" args="-d 3 -r 1 $(find calirad_core)/../bags/example_april_detections.bag"/>
   
-  <!--Start Rviz vizualization-->
-  <node pkg="rviz" type="rviz" name="marker_visualization_rviz" args="-d $(find calirad_core)/config/example.rviz" />
+  <!--Start Rviz vizualization
+  <node pkg="rviz" type="rviz" name="marker_visualization_rviz" args="-d $(find calirad_core)/config/example.rviz" />-->
 
 </launch>

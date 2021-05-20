@@ -189,3 +189,158 @@ bool AnalyticalTimeDelayCostFunction::Evaluate(const double *const *time_delay,
   }
   return true;
 };
+
+///////// JointOpt member functions
+JointOpt::JointOpt(std::shared_ptr<MatchedSegments> matched_segments)
+    : matched_segments_(matched_segments) {
+  time_delay_ = 0.0;
+  lower_bound_ = -1.0;
+  upper_bound_ = 1.0;
+  final_chi_ = -1.0;
+  to_estimate_delay_ = true;
+}
+
+void JointOpt::setInitialTimeDelay(const double &initial_time_delay) {
+  time_delay_ = initial_time_delay;
+}
+
+void JointOpt::setInitialExtrinsics(const double &initial_time_delay) { // TODO
+  time_delay_ = initial_time_delay;
+}
+
+void JointOpt::setBounds(double &lower_bound, double &upper_bound) {
+  lower_bound_ = lower_bound;
+  upper_bound_ = upper_bound;
+}
+
+void JointOpt::setOptimizationParameters(double function_tolerance,
+                                         double gradient_tolerance,
+                                         double parameter_tolerance,
+                                         int max_iterations) {
+  function_tolerance_ = function_tolerance;
+  gradient_tolerance_ = gradient_tolerance;
+  parameter_tolerance_ = parameter_tolerance;
+  max_iterations_ = max_iterations;
+}
+
+void JointOpt::solve() {
+  int parameter_number = 6;
+  if (to_estimate_delay_ == true) {
+    parameter_number = 7;
+  }
+
+  Eigen::MatrixXd H, b, J, e, z_hat_i, z_hat_f, f_pos, i_pos, f_vel, i_vel,
+      i2f_R, i2f_tr, chi, dx;
+
+  z_hat_i = Eigen::MatrixXd::Zero(3, 1);
+  z_hat_f = Eigen::MatrixXd::Zero(3, 1);
+  f_pos = Eigen::MatrixXd::Zero(3, 1);
+  i_pos = Eigen::MatrixXd::Zero(3, 1);
+  f_vel = Eigen::MatrixXd::Zero(3, 1);
+  i_vel = Eigen::MatrixXd::Zero(3, 1);
+  i2f_R = Eigen::MatrixXd::Identity(3, 3);
+  i2f_tr = Eigen::MatrixXd::Zero(3, 1);
+  
+
+  double old_chi = 0;
+  auto start = std::chrono::steady_clock::now();
+  for (size_t opt_iter = 0; opt_iter < max_iterations_; opt_iter++) {
+    // std::cout << i2f_R << "\n";
+    // std::cout << i2f_tr << "\n";
+    
+   
+    matched_segments_->setTimeDelay(time_delay_);
+    matched_segments_->interpolateMatchesGP();
+
+    H = Eigen::MatrixXd::Zero(parameter_number, parameter_number);
+    b = Eigen::MatrixXd::Zero(parameter_number, 1);
+    J = Eigen::MatrixXd::Zero(3, parameter_number);
+    e = Eigen::MatrixXd::Zero(3, 1);
+    dx = Eigen::MatrixXd::Zero(7, 1);
+    chi = Eigen::MatrixXd::Zero(1, 1);
+    old_chi = chi(0, 0);
+
+    for (size_t i = 0; i < matched_segments_->interpolated_matches_.size();
+         i++) {
+      matched_segments_->interpolated_matches_[i].getPositions(&f_pos, &i_pos);
+      matched_segments_->interpolated_matches_[i].getVelocities(&f_vel, &i_vel);
+      z_hat_i = i2f_R * i_pos + i2f_tr;
+      e = z_hat_i - f_pos;
+
+      Eigen::MatrixXd skew_p(3, 3);
+      skew_p << 0, z_hat_i(2, 0), -z_hat_i(1, 0), -z_hat_i(2, 0), 0,
+          z_hat_i(0, 0), z_hat_i(1, 0), -z_hat_i(0, 0), 0;
+
+      J.block<3, 3>(0, 0) = skew_p;
+      J.block<3, 3>(0, 3) = Eigen::MatrixXd::Identity(3, 3);
+
+      J.block<3, 1>(0, 6) = i2f_R * i_vel;
+
+      H = H + J.transpose() * J;
+      b = b + J.transpose() * e;
+      chi = chi + e.transpose() * e;
+    }
+    
+    // dx = -H.colPivHouseholderQr().solve(b);
+    dx = -H.inverse() * b;
+    time_delay_ += dx(6, 0);
+
+    // std::cout << opt_iter << " , " << time_delay_ << " , " << max_iterations_
+    //           << "\n";
+
+    Eigen::MatrixXd T_curr, T_new, T_delta;
+    T_curr = Eigen::MatrixXd::Zero(4, 4);
+    T_curr.block<3, 3>(0, 0) = i2f_R;
+    T_curr.block<3, 1>(0, 3) = i2f_tr;
+    T_curr.block<1, 4>(3, 0) << 0, 0, 0, 1;
+    T_new = Eigen::MatrixXd::Zero(4, 4);
+    T_delta = Eigen::MatrixXd::Zero(4, 4);
+    v2t(dx, &T_delta);
+    T_new = T_delta * T_curr;
+
+    // std::cout << T_curr << T_new << T_delta << "\n";
+
+    i2f_R = T_new.block<3, 3>(0, 0);
+    i2f_tr = T_new.block<3, 1>(0, 3);
+    // std::cout << std::setprecision(8) << opt_iter << ".  " << dx.transpose() << " -  " << time_delay_
+    //           << " , " << chi(0, 0) << " , " << old_chi - chi(0, 0) << "\n";
+    // old_chi = chi(0, 0);
+    // T_curr = [obj.calib(i,1).R,obj.calib(i,1).t;0,0,0,1];
+    //             T_new = obj.v2t([dr;dt]') * T_curr;
+  }
+  auto finish = std::chrono::steady_clock::now();
+  double elapsed_seconds = std::chrono::duration_cast<
+  std::chrono::duration<double> >(finish - start).count();
+  std::cout << "ELAPSED TIME: " << elapsed_seconds << "\n";
+  std::cout << std::setprecision(8) << time_delay_
+              << " , " << chi(0, 0) << " , " << old_chi - chi(0, 0) << "\n";
+  Eigen::AngleAxis<double> angle_axis_eigen;
+  std::vector<double> angle_axis;
+  Eigen::Matrix3d R;
+  R = i2f_R;
+  angle_axis_eigen.fromRotationMatrix(R);
+  angle_axis.resize(angle_axis_eigen.axis().size());
+  Eigen::VectorXd::Map(&angle_axis[0], angle_axis_eigen.axis().size()) =
+      angle_axis_eigen.axis() * angle_axis_eigen.angle();
+  std::cout << time_delay_ << "," << i2f_tr(0, 0) << "," << i2f_tr(1, 0) << ","
+            << i2f_tr(2, 0) << "," << angle_axis[0] << "," << angle_axis[1]
+            << "," << angle_axis[2] << "\n";
+}
+
+double JointOpt::getTimeDelay() { return time_delay_; }
+
+double JointOpt::getFinalCost() { return final_chi_; }
+
+void JointOpt::v2t(Eigen::MatrixXd &vect, Eigen::MatrixXd *trans) {
+  double cx = cos(vect(0, 0));
+  double cy = cos(vect(1, 0));
+  double cz = cos(vect(2, 0));
+  double sx = sin(vect(0, 0));
+  double sy = sin(vect(1, 0));
+  double sz = sin(vect(2, 0));
+  trans->block<3, 3>(0, 0) << cy * cz, -cy * sz, sy, cx * sz + cz * sx * sy,
+      cx * cz - sx * sy * sz, -cy * sx, sx * sz - cx * cz * sy,
+      cz * sx + cx * sy * sz, cx * cy;
+  trans->block<3, 1>(0, 3) = vect.block<3, 1>(3, 0);
+  trans->block<1, 4>(3, 0) << 0, 0, 0, 1;
+}

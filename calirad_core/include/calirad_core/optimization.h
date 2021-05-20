@@ -26,10 +26,14 @@
 #include <calirad_core/matching.h>
 #include <ceres/ceres.h>
 #include <ceres/rotation.h>
+#include <chrono>
 #include <fstream>
 #include <iostream>
+#include <math.h>
 #include <memory>
 #include <string>
+
+// typedef Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> MatrixXd;
 
 namespace calirad {
 
@@ -124,6 +128,36 @@ public:
                         double **jacobians) const;
 
 private:
+  std::shared_ptr<MatchedSegments> matched_segments_;
+};
+
+/////// Find temporal and extrinsic parameters jointly
+class JointOpt {
+public:
+  JointOpt(std::shared_ptr<MatchedSegments> matched_segments);
+  void setInitialTimeDelay(const double &initial_time_delay);
+  void setInitialExtrinsics(const double &initial_time_delay);
+  void setBounds(double &lower_bound, double &upper_bound);
+  void setOptimizationParameters(double function_tolerance,
+                                 double gradient_tolerance,
+                                 double parameter_tolerance,
+                                 int max_iterations);
+  void addCorrespondence();
+  void solve();
+  double getTimeDelay();
+  double getFinalCost();
+  void v2t(Eigen::MatrixXd &vect, Eigen::MatrixXd *trans);
+
+private:
+  double time_delay_;
+  double lower_bound_;
+  double upper_bound_;
+  double function_tolerance_;
+  double gradient_tolerance_;
+  double parameter_tolerance_;
+  int max_iterations_;
+  double final_chi_;
+  bool to_estimate_delay_;
   std::shared_ptr<MatchedSegments> matched_segments_;
 };
 } // namespace calirad

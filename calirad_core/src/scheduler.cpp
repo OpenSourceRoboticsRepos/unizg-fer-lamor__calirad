@@ -124,7 +124,8 @@ void Scheduler::timerCallback(const ros::TimerEvent &event) {
                                log_sensor1_->getLastFrameArrivalTime();
     double timestamp_diff = log_sensor2_->getLastFrameTimestamp() -
                             log_sensor1_->getLastFrameTimestamp();
-    matched_segments_->setInitialTimeDelay(timestamp_diff - arrival_time_diff);
+    // matched_segments_->setInitialTimeDelay(timestamp_diff - arrival_time_diff);
+    matched_segments_->setInitialTimeDelay(0.0);
   }
 
   int last_number_of_interpolated_matches =
@@ -142,15 +143,34 @@ void Scheduler::timerCallback(const ros::TimerEvent &event) {
                                       time_delay_upper_bound_);
     time_delay_optimization.setInitialTimeDelay(time_delay_);
     time_delay_optimization.addCorrespondence();
-    time_delay_optimization.setOptimizationParameters(1e-15,1e-15,1e-15);
+    time_delay_optimization.setOptimizationParameters(1e-15, 1e-15, 1e-15);
     time_delay_optimization.solve();
 
     double final_cost = time_delay_optimization.getFinalCost();
     time_delay_ = time_delay_optimization.getTimeDelay();
     initial_time_delay_ = matched_segments_->getInitialTimeDelay();
     total_time_delay_ = time_delay_ + initial_time_delay_;
-    std::cout << "\nEstimated time delay:\n"
-              << std::setprecision(20) << total_time_delay_ << "\n\n";
+    std::cout << "\nDecoupled: estimated time delay:\n"
+              << std::setprecision(10) << initial_time_delay_ << " , "
+              << time_delay_ << " , " << total_time_delay_ << "\n\n";
+
+    JointOpt joint_optimization(matched_segments_);
+    joint_optimization.setBounds(time_delay_lower_bound_,
+                                 time_delay_upper_bound_);
+    // joint_optimization.setInitialTimeDelay(time_delay_);
+    joint_optimization.setInitialTimeDelay(0.5);
+    // joint_optimization.setInitialExtrinsics(time_delay_);
+    joint_optimization.setOptimizationParameters(1e-15, 1e-15, 1e-15, 6);
+    joint_optimization.solve();
+
+    final_cost = joint_optimization.getFinalCost();
+    time_delay_ = joint_optimization.getTimeDelay();
+    initial_time_delay_ = matched_segments_->getInitialTimeDelay();
+    total_time_delay_ = time_delay_ + initial_time_delay_;
+    std::cout << "\nJoint: estimated time delay:\n"
+              << std::setprecision(10) << initial_time_delay_ << " , "
+              << time_delay_ << " , " << total_time_delay_ << "\n\n";
+
     ExtrinsicCalibration extrinsic_calibration(matched_segments_);
     extrinsic_calibration.solveSVD();
     extrinsic_calibration.getTranslation(&translation_);
@@ -167,6 +187,14 @@ void Scheduler::timerCallback(const ros::TimerEvent &event) {
                  << number_of_interpolated_matches << ","
                  << matched_segments_->segment_pair_list_.size() << ","
                  << final_cost << "\n";
+    std::cout << std::setprecision(10) << total_time_delay_ << ","
+              << initial_time_delay_ << "," << time_delay_ << ","
+              << translation_[0] << "," << translation_[1] << ","
+              << translation_[2] << "," << angle_axis_[0] << ","
+              << angle_axis_[1] << "," << angle_axis_[2] << ","
+              << number_of_interpolated_matches << ","
+              << matched_segments_->segment_pair_list_.size() << ","
+              << final_cost << "\n";
     output_file_.close();
     nh_.setParam("time_delay", total_time_delay_);
     nh_.setParam("translation", translation_);

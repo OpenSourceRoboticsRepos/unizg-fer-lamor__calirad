@@ -65,6 +65,12 @@ public:
                  Eigen::MatrixXd *state_sensor2);
   void getPositions(Eigen::Vector3d *position_sensor1,
                     Eigen::Vector3d *position_sensor2);
+  void getPositions(Eigen::MatrixXd *position_sensor1,
+                    Eigen::MatrixXd *position_sensor2);
+  void getVelocities(Eigen::Vector3d *position_sensor1,
+                     Eigen::Vector3d *position_sensor2);
+  void getVelocities(Eigen::MatrixXd *velocity_sensor1,
+                     Eigen::MatrixXd *velocity_sensor2);
   double getVelocityNormResidual();
   double getVelocityNormJacobian();
   // Eigen::MatrixXd getVelocityResidual();
